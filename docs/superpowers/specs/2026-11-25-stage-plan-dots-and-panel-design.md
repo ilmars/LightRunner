@@ -66,11 +66,7 @@ The P1 Mini's real order is not known yet (its manual numbers pixels 1 to 7 with
 
 ### Picking single lamps in manual control (owner's choice)
 
-When one light with several segments is picked, manual control shows "Segments of …" with one button per segment (`buildSegRow` in `web/operator/app.js`), today in a straight line in bar order. For Dots and Panel the buttons sit **in the light's layout**: the P1 Mini's seven in a flower, the POLET's eight in 2 rows of 4, a ring round a circle, from the same geometry as the drawings (Reversed and Snake included). Ilmārs chose this so volunteers can see which button is which lamp.
-
-- Each button stays a thumb-sized target on the iPad (the same size as today's segment buttons); the layout is spaced out to fit them, not shrunk to the light's real proportions.
-- Tapping, the picked-segment markers and live colours work as today; only where each button sits changes.
-- Bars, outlines, and a Dot (the single-point shape) with several segments keep today's straight row.
+When one light with several segments is picked, manual control shows "Segments of …" with one button per segment in a straight line (`buildSegRow` in `web/operator/app.js`). That row stays as it is for Dots and Panel: the buttons run in segment order (1 first, or last first when Reversed, as today), the same numbers the layout places on the plan. Ilmārs chose this over buttons sitting in the light's layout, which would be clearer for a flower or a grid but a sizeable extra piece of work.
 
 ### Size
 
@@ -94,7 +90,7 @@ Changing to another shape drops `layout`, `perRow` and `snake` (as `angle` and `
 - Compare with a file reports a change of `layout`, `perRow` or `snake` as "changed on the stage plan". Shapes belong to this installation (as now in `packages/shared/src/merge.ts`): a file's fixture with none of the shape fields keeps ours, and for Dots and Panel that includes their size (`w`, `h`), as for an Outline.
 - Nothing is kept until Save, as on the rest of the Patch page. Several selected fixtures change together with the corner handle and the choices, as Outline's handle does now.
 - The church's show (`shows/stage-l1.json`) is not changed here: Ilmārs sets M1 to Dots · Flower in Patch.
-- Tests: the geometry (every layout, Snake, Reversed, short last rows, the worked-out grid, Flower's fallback, where the segment buttons sit), setting a shape and its choices, the schema, the layout the server sends, and Compare with a file. `npm test`, `npm run typecheck` and `npm run jump-check` stay green.
+- Tests: the geometry (every layout, Snake, Reversed, short last rows, the worked-out grid, Flower's fallback), setting a shape and its choices, the schema, the layout the server sends, and Compare with a file. `npm test`, `npm run typecheck` and `npm run jump-check` stay green.
 - Docs: docs/setting-up-a-show.md (the shape row) and docs/DECISIONS.md (why two shapes).
 
 ## Approaches
