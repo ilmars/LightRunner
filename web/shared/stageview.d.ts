@@ -4,12 +4,13 @@ import type { Point } from '../patch/plan.d.ts';
 
 export type Hangs = 'truss' | 'wall' | 'riser' | 'stand' | 'side';
 
-/** A fixture as the layout gives it to the pages; anything missing may be null. `shape` is 'dot' | 'beam' | 'bar' | 'outline' | 'smoke', `hangs` one of Hangs. */
+/** A fixture as the layout gives it to the pages; anything missing may be null. `shape` is 'dot' | 'beam' | 'bar' | 'outline' | 'dots' | 'panel' | 'smoke', `hangs` one of Hangs. */
 export interface ViewFixture {
   x: number; y: number;
   w?: number | null; h?: number | null;
   shape?: string | null;
   angle?: number | null; reach?: number | null;
+  layout?: string | null; perRow?: number | null; snake?: boolean;
   segments?: number;
   leds?: number | null;
   hangs?: string | null;

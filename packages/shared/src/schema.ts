@@ -47,8 +47,8 @@ export type Profile = z.infer<typeof Profile>;
 
 // ---- Patch, groups, palettes ----
 
-/** How a fixture is drawn on the stage plan: a dot, a dot with a cone, a bar, a strip round something, or a smoke cloud. */
-export const FixtureShape = z.enum(['dot', 'beam', 'bar', 'outline', 'smoke']);
+/** How a fixture is drawn on the stage plan: a dot, a dot with a cone, a bar, a strip round something, separate lamps (dots), a panel cut into blocks, or a smoke cloud. */
+export const FixtureShape = z.enum(['dot', 'beam', 'bar', 'outline', 'dots', 'panel', 'smoke']);
 export type FixtureShape = z.infer<typeof FixtureShape>;
 
 /** Where a fixture hangs, for the stage view from the audience: from the truss, on the floor at the back wall, on the riser, on a stand at the front, or upright at the side. */
@@ -73,6 +73,12 @@ export const Fixture = z.object({
   angle: z.number().min(-180).max(180).optional(),
   /** How far a beam's cone reaches, as a fraction of the plan's width. */
   reach: unit.optional(),
+  /** How the lamps of Dots or the blocks of a panel are placed; missing = a row (Dots) or a grid (Panel). */
+  layout: z.enum(['row', 'grid', 'ring', 'flower']).optional(),
+  /** Lamps or blocks in a row of a grid; missing = worked out from the count. */
+  perRow: z.number().int().min(1).max(512).optional(),
+  /** Every second row runs right to left. */
+  snake: z.boolean().optional(),
   /** Where it hangs, for the stage view from the audience; missing = guessed from its place on the plan. */
   hangs: Hangs.optional(),
   gamma: z.number().min(1).max(4).optional(),

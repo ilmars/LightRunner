@@ -143,6 +143,8 @@ export interface OperatorLayout {
     id: string; name: string; x: number; y: number; w: number | null; h: number | null; segments: number; reversed: boolean;
     /** How it is drawn, worked out (a fixture in a smoke group is a cloud); `angle` and `reach` as the show has them, or null. */
     shape: FixtureShape; angle: number | null; reach: number | null;
+    /** Dots and Panel: how the lamps or blocks are placed, how many to a row, and whether every second row runs back. */
+    layout: string | null; perRow: number | null; snake: boolean;
     /** How many LEDs its type really has (spread over its segments), or null when the type doesn't say. */
     leds: number | null;
     /** Where it hangs (the stage view from the audience), or null when the show doesn't say: the page guesses from the plan. */
@@ -288,6 +290,7 @@ export function operatorLayout(show: Show, fixtureOrder: string[], midi = false,
       return [{
         id, name: f.name, x: f.x, y: f.y, w: f.w ?? null, h: f.h ?? null, segments, reversed: f.reversed ?? false,
         shape: fixtureShape(show, f), angle: f.angle ?? null, reach: f.reach ?? null,
+        layout: f.layout ?? null, perRow: f.perRow ?? null, snake: f.snake ?? false,
         leds: profile.leds ?? null, hangs: f.hangs ?? null,
       }];
     }),

@@ -116,6 +116,15 @@ test('the church rig: the guess alone is right for most lights, and the show say
   }
 });
 
+test('the layout sends Dots choices, or null', () => {
+  const show = parseShow(readJson('shows/stage-l1.json'));
+  Object.assign(show.fixtures.find((f) => f.id === 'b3')!, { shape: 'dots', layout: 'grid', perRow: 4, snake: true });
+  const layout = operatorLayout(show, show.fixtures.map((f) => f.id));
+  const get = (id: string) => layout.fixtures.find((f) => f.id === id)!;
+  assert.deepEqual([get('b3').layout, get('b3').perRow, get('b3').snake], ['grid', 4, true]);
+  assert.deepEqual([get('p1').layout, get('p1').perRow, get('p1').snake], [null, null, false]);
+});
+
 // ---- The layout carries leds and hangs ----
 
 test('the church show gives its three bar types their real LEDs', () => {

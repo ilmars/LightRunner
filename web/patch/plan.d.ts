@@ -1,8 +1,8 @@
 // Types for plan.js, so the tests can check it.
 import type { Hangs } from '../shared/stageview.d.ts';
 
-export type Shape = 'dot' | 'beam' | 'bar' | 'outline' | 'smoke';
-export interface PlanFixture { x: number; y: number; w?: number; h?: number; shape?: Shape; angle?: number; reach?: number; hangs?: string | null }
+export type Shape = 'dot' | 'beam' | 'bar' | 'outline' | 'dots' | 'panel' | 'smoke';
+export interface PlanFixture { x: number; y: number; w?: number; h?: number; shape?: Shape; angle?: number; reach?: number; layout?: 'row' | 'grid' | 'ring' | 'flower'; perRow?: number; snake?: boolean; hangs?: string | null }
 export interface Point { x: number; y: number }
 
 export const BAR_LENGTH: number;
