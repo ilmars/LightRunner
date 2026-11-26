@@ -11,7 +11,7 @@ import { parseShow } from '../../packages/shared/src/index.ts';
 import { App } from '../src/app.ts';
 import { operatorLayout } from '../src/layout.ts';
 import { copyOf } from '../../web/patch/types.js';
-import { PLAN_ASPECT, barEnds } from '../../web/shared/stage.js';
+import { PLAN_ASPECT, barEnds, planCells } from '../../web/shared/stage.js';
 import {
   fitStageLength, frontPlacement, frontScene, hangsOf, isPanel, isStrip, ledLayout, ledPoints, panelGrid, poolOf, sharedStrengths, softLightOverlaps, softShareAt,
   stageSizeFrom, stageSizeWith, stageViewFrom,
@@ -392,6 +392,67 @@ test('from the audience at the operator\'s small size and at 1600 px: bodies sta
       for (const l of p.leds) assert.ok(l.x >= 0 && l.x <= w && l.y >= 0 && l.y <= h);
     }
   }
+});
+
+// ---- Dots and Panel ----
+
+test('Dots and Panel throw a pool from each lamp or block', () => {
+  const flower = { x: 0.4, y: 0.5, w: 0.06, h: 0.14, shape: 'dots', layout: 'flower', segments: 7, hangs: 'truss' };
+  const pool = poolOf(flower, 'truss', 'above');
+  const cells = planCells(flower, 7).cells;
+  assert.equal(pool.spots.length, 7);
+  assert.deepEqual(pool.spots.map((s: any) => s.segment), [0, 1, 2, 3, 4, 5, 6]);
+  near(pool.spots[0].x, flower.x, 'the middle lamp: straight below it');
+  near(pool.spots[0].y, flower.y + 0.066 * PLAN_ASPECT, 'moved by the truss\'s dy');
+  pool.spots.forEach((s: any, k: number) => near(s.x, cells[k].x, `spot ${k} under its lamp`));
+  near(pool.r, 0.053);
+
+  const panel = { x: 0.5, y: 0.5, w: 0.24, h: 0.1, shape: 'panel', segments: 8, hangs: 'wall' };
+  assert.equal(poolOf(panel, 'wall', 'above').spots.length, 8);
+  // Stored without a size (hand-edited data): the shape's own size, not an empty box.
+  const bare = poolOf({ x: 0.5, y: 0.5, shape: 'panel', segments: 4 }, 'truss', 'above');
+  assert.ok(new Set(bare.spots.map((s: any) => s.x.toFixed(6))).size > 1, 'the blocks are apart');
+});
+
+test('from the audience, Dots and Panel keep their box\'s shape and place each lamp', () => {
+  const w = 640, h = 300;
+  const scene = frontScene(w, h);
+  const panel = { x: 0.5, y: 0.5, w: 0.24, h: 0.1, shape: 'panel', segments: 8 };
+  const p = frontPlacement(panel, 'truss', w, h);
+  near(p.width, 0.24 * w, 'width');
+  near(p.height, p.width / ((0.24 * PLAN_ASPECT) / 0.1), 'height keeps the box\'s shape');
+  near(p.left, 0.5 * w - p.width / 2);
+  assert.ok(p.top > scene.trussY && p.top + p.height < scene.floorY, 'under the truss');
+  assert.equal(p.cells!.length, 8);
+  for (const c of p.cells!) {
+    assert.ok(c.x - c.w / 2 >= p.left - 1e-9 && c.x + c.w / 2 <= p.left + p.width + 1e-9, 'inside across');
+    assert.ok(c.y - c.h / 2 >= p.top - 1e-9 && c.y + c.h / 2 <= p.top + p.height + 1e-9, 'inside down');
+  }
+  assert.equal(p.segments.length, 8);
+  p.segments.forEach((s: any, k: number) => {
+    assert.equal(s.segment, k);
+    near(s.x, p.cells![k].x, `segment ${k} at its block's middle`);
+    near(s.y, p.top + p.height, 'at the face\'s bottom');
+  });
+  near(p.beamFrom!, p.top + p.height, 'the beams start under the face');
+
+  const dots = { x: 0.3, y: 0.5, w: 0.06, h: 0.14, shape: 'dots', layout: 'ring', segments: 6 };
+  near(frontPlacement(dots, 'wall', w, h).top + frontPlacement(dots, 'wall', w, h).height, scene.floorY, 'wall: on the floor line');
+  near(frontPlacement(dots, 'riser', w, h).top + frontPlacement(dots, 'riser', w, h).height, scene.floorY, 'riser: on the floor line');
+  const side = frontPlacement(dots, 'side', w, h);
+  assert.equal(side.vertical, false);
+  near(side.top + side.height, scene.floorY, 'side: its bottom on the floor line');
+  const stand = frontPlacement(dots, 'stand', w, h);
+  near(stand.top + stand.height, stand.pole!.to, 'stand: on the stand\'s top');
+  // Reversed is in the geometry: mirrored left to right.
+  const rev = frontPlacement({ ...panel, reversed: true }, 'truss', w, h);
+  near(rev.segments[0].x, 2 * p.x - p.segments[0].x, 'segment 1 mirrored');
+});
+
+test('Dots and Panel guess where they hang like a Dot', () => {
+  assert.equal(hangsOf({ x: 0.5, y: 0.85, w: 0.06, h: 0.14, shape: 'dots', segments: 7 }), 'stand');
+  assert.equal(hangsOf({ x: 0.5, y: 0.5, w: 0.06, h: 0.14, shape: 'dots', segments: 7 }), 'truss');
+  assert.equal(hangsOf({ x: 0.5, y: 0.5, w: 0.24, h: 0.1, shape: 'panel', segments: 8 }), 'truss');
 });
 
 // ---- Strips ----

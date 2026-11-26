@@ -12,6 +12,7 @@ export interface ViewFixture {
   angle?: number | null; reach?: number | null;
   layout?: string | null; perRow?: number | null; snake?: boolean;
   segments?: number;
+  reversed?: boolean | null;
   leds?: number | null;
   hangs?: string | null;
 }
@@ -23,6 +24,8 @@ export function isStrip(f: ViewFixture): boolean;
 export function panelGrid(leds: number): { cols: number; rows: number };
 export function ledPoints(f: ViewFixture): (Point & { segment: number })[];
 export function hangsOf(f: ViewFixture): Hangs;
+/** A Dots or Panel fixture with its box's size (the shape's own when it has none); null for any other shape. */
+export function cellBoxOf<F extends ViewFixture>(f: F): (F & { w: number; h: number }) | null;
 
 export interface Pool { spots: (Point & { segment: number })[]; r: number; squash: number; alpha: number }
 export function poolOf(f: ViewFixture, hangs: string, view?: 'above'): Pool;
@@ -33,6 +36,8 @@ export interface FrontPlacement {
   left: number; top: number; width: number; height: number; length: number;
   segments: (Point & { segment: number })[];
   leds: (Point & { segment: number })[];
+  /** Dots and Panel: each lamp or block (its middle and size), by segment. */
+  cells?: { x: number; y: number; w: number; h: number; segment: number }[];
   beamFrom?: number;
   beamTo?: number;
   pole?: { from: number; to: number };

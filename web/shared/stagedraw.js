@@ -11,9 +11,9 @@
 // drawn by stretching small pre-made gradients (one per colour channel, added together), never by shadows or new
 // gradients per frame, into a small canvas that is then stretched over the picture.
 
-import { barAxis, barEnds, beamCone, beamHalfWidth, outlineCells } from './stage.js';
+import { barAxis, barEnds, beamCone, beamHalfWidth, outlineCells, planCells } from './stage.js';
 import {
-  frontPlacement, frontScene, hangsOf, isStrip, ledLayout, ledPoints, panelGrid, poolOf, sharedStrengths, softLightOverlaps,
+  cellBoxOf, frontPlacement, frontScene, hangsOf, isStrip, ledLayout, ledPoints, panelGrid, poolOf, sharedStrengths, softLightOverlaps,
 } from './stageview.js';
 
 /**
@@ -51,6 +51,8 @@ const DARK = [0, 0, 0];
 
 // How strongly the soft light is drawn (0..1 at a full-brightness colour). Kept low: the picture must glow, never flare.
 const LED_GLOW = 0.5, BEAM = 0.16, WASH = 0.3, FLOOR_POOL = 0.34, RISER_GLOW = 0.24, LINE_GLOW = 0.3, CONE = 0.2;
+// A Panel's lit blocks are bigger than a LED: their colour is mixed down (no large area is bright), as the colour strips are.
+const BLOCK = 0.55;
 
 // ---- Soft light from pre-made gradients ----
 
@@ -168,7 +170,10 @@ export function drawStagePicture(ctx, w, h, layout, visual, smokeLevel = () => 0
   paint(ctx, scene, layout, visual ?? new Uint8Array(0), smokeLevel);
 }
 
-/** Each fixture's segment colours as shown (whites as whites), in the order along the fixture: reversed ones flipped. */
+/**
+ * Each fixture's segment colours as shown (whites as whites), in the order along the fixture: reversed ones flipped,
+ * except Dots and Panel, whose layout already puts each segment where Reversed places it.
+ */
 function coloursOf(layout, visual) {
   const out = [];
   let at = 0;
@@ -180,7 +185,7 @@ function coloursOf(layout, visual) {
       cells.push(shownRgb(visual[i] ?? 0, visual[i + 1] ?? 0, visual[i + 2] ?? 0));
     }
     // A fixture hung the other way round has its first segment at its far end.
-    out.push(f.reversed ? cells.reverse() : cells);
+    out.push(f.reversed && !cellShape(f) ? cells.reverse() : cells);
     at += n;
   }
   return out;
@@ -285,14 +290,15 @@ function paint(ctx, scene, layout, visual, smokeLevel) {
       let last = '', open = false;
       for (const d of item.leds) {
         const c = colourOf(item, d.seg);
-        const style = litOf(c) > 0.02 ? rgb(c) : LED_OFF;
+        const style = litOf(c) <= 0.02 ? LED_OFF : d.block ? `rgba(${c[0]},${c[1]},${c[2]},${BLOCK})` : rgb(c);
         if (style !== last) {
           if (open) ctx.fill();
           ctx.fillStyle = last = style;
           ctx.beginPath();
           open = true;
         }
-        if (d.square) ctx.rect(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
+        if (d.block) ctx.rect(d.x, d.y, d.w, d.h);
+        else if (d.square) ctx.rect(d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
         else {
           ctx.moveTo(d.x + d.r, d.y);
           ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
@@ -371,6 +377,8 @@ function buildScene(view, w, h, layout, scale, old) {
 }
 
 const shapeOf = (f) => f.shape ?? (f.w || f.h ? 'bar' : 'dot');
+/** Dots and Panel: lamps or blocks laid out in a box. */
+const cellShape = (f) => f.shape === 'dots' || f.shape === 'panel';
 const segmentsOf = (f) => Math.max(1, Math.floor(Number(f.segments) || 1));
 const ledCount = (f) => ledLayout(segmentsOf(f), f.leds).length;
 
@@ -440,6 +448,30 @@ function panelFace(item, f, cx, cy, s) {
   return { left, top, width: fw, height: fh, pitch };
 }
 
+/**
+ * A Dots or Panel face, in pixels: `face` its box (left, top, width, height) and `cells` its lamps or blocks (their
+ * middles and sizes, by segment). Dots are round LEDs with no housing; a Panel is a dark rectangle with each block
+ * one line-width inside its place, so thin dark lines show between them.
+ */
+function cellFace(item, fg, kind, face, cells, s) {
+  if (kind === 'panel') {
+    box(fg, face.left, face.top, face.width, face.height, 1.5 * Math.max(0.6, s));
+    const inset = 1; // the housing's line width
+    for (const c of cells) {
+      const bw = Math.max(0.5, c.w - 2 * inset), bh = Math.max(0.5, c.h - 2 * inset);
+      item.leds.push({ x: c.x - bw / 2, y: c.y - bh / 2, w: bw, h: bh, seg: c.segment, block: true });
+      const glow = Math.max(c.w, c.h) * 0.9 + 3;
+      item.over.push({ sprite: 'round', x: c.x - glow, y: c.y - glow, w: 2 * glow, h: 2 * glow, seg: c.segment, a: LED_GLOW * 0.5 });
+    }
+    return;
+  }
+  const r = Math.max(0.7, Math.min(...cells.map((c) => Math.min(c.w, c.h))) / 2);
+  for (const c of cells) item.leds.push({ x: c.x, y: c.y, r, seg: c.segment });
+  // Lamps sit about a third of a lamp apart: close glows overlap, so each is a little fainter (as along a bar).
+  const glow = Math.max(2.5, r * 3.2);
+  ledGlows(item, glow, LED_GLOW * Math.min(1, (r * 8) / 3 / glow));
+}
+
 // ---- From above ----
 
 function buildAbove(bg, fg, w, h, layout) {
@@ -479,7 +511,16 @@ function buildAbove(bg, fg, w, h, layout) {
       item.under.push({ sprite: 'round', x: x - rx, y: y - ry, w: 2 * rx, h: 2 * ry, seg: spot.segment, a: pool.alpha });
     }
 
-    if (shape === 'bar' && isStrip(f)) {
+    const boxed = cellBoxOf(f);
+    if (boxed) {
+      // Dots or Panel: the lamps or blocks where the layout puts them, at the box's size.
+      const [left, top] = P({ x: boxed.x - boxed.w / 2, y: boxed.y - boxed.h / 2 });
+      const cells = planCells(boxed, n).cells.map((c) => {
+        const [x, y] = P(c);
+        return { x, y, w: c.w * iw, h: c.h * ih, segment: c.segment };
+      });
+      cellFace(item, fg, shape, { left, top, width: boxed.w * iw, height: boxed.h * ih }, cells, s);
+    } else if (shape === 'bar' && isStrip(f)) {
       // A strip: a glowing line, one stretch per segment.
       const [a, b] = barEnds(f).map(P);
       for (let k2 = 0; k2 < n; k2++) {
@@ -549,6 +590,9 @@ function buildAbove(bg, fg, w, h, layout) {
 // The order they are drawn in, from the back of the stage to the front: a riser stands in front of the wall's bars.
 const DEPTH = { wall: 0, riser: 1, truss: 2, side: 3, stand: 4 };
 
+/** The segment of the lowest lamp or block on a face. */
+const lowest = (cells) => cells.reduce((a, c) => (c.y > a.y ? c : a)).segment;
+
 function buildFront(bg, fg, w, h, layout) {
   const { trussY, wallTop, floorY, s } = frontScene(w, h);
   const u = Math.max(0.35, s);
@@ -596,8 +640,11 @@ function buildFront(bg, fg, w, h, layout) {
       item.smoke = { x: place.x, y: floorY - 6 * u, r: Math.max(5, 10 * u), groups: smokeGroups(layout, f) };
       return item;
     }
-    const lamp = shape !== 'bar' && shape !== 'outline' && ledCount(f) <= 1;
-    const panel = shape !== 'bar' && shape !== 'outline' && !lamp;
+    // Dots and Panel: their face where they hang (on a stand we see its back, as for any light there).
+    const cells = !!place.cells;
+    if (cells && hangs !== 'stand') cellFace(item, fg, shape, place, place.cells, s);
+    const lamp = !cells && shape !== 'bar' && shape !== 'outline' && ledCount(f) <= 1;
+    const panel = !cells && shape !== 'bar' && shape !== 'outline' && !lamp;
     const strip = shape === 'outline' || (shape === 'bar' && isStrip(f));
     const spacing = place.length / n;
     const midY = place.top + place.height / 2;
@@ -615,7 +662,7 @@ function buildFront(bg, fg, w, h, layout) {
         const m = Math.max(1.5, face.pitch * 0.7);
         box(fg, face.left - m, face.top - m, face.width + 2 * m, face.height + 2 * m, 2 * u);
         from = face.top + face.height + m;
-      } else {
+      } else if (!cells) {
         box(fg, place.left, place.top, place.length, place.height, 2.5 * u);
       }
       // A beam opens as wide as its cone on the plan (its reach); a bar's segments each light their own stretch.
@@ -630,7 +677,7 @@ function buildFront(bg, fg, w, h, layout) {
     } else if (hangs === 'wall') {
       // At the foot of the back wall, washing it upwards: a soft arch per segment, wide enough that they join.
       if (lamp) box(fg, place.x - 6 * u, floorY - 6 * u, 12 * u, 6 * u, 1.5 * u);
-      else if (!panel) box(fg, place.left, place.top, place.length, place.height, 2 * u);
+      else if (!panel && !cells) box(fg, place.left, place.top, place.length, place.height, 2 * u);
       const washH = (floorY - wallTop) * 0.8;
       const halfW = Math.max(spacing * 1.5, washH * 0.42, 14 * u);
       for (const seg of place.segments) {
@@ -644,9 +691,12 @@ function buildFront(bg, fg, w, h, layout) {
       }
     } else if (hangs === 'riser') {
       // A low riser in front of the wall, its strip round it glowing and lighting what stands on it.
-      fg.fillStyle = RISER;
-      fg.fillRect(place.left, place.top, place.length, place.height);
-      item.cover = { x: place.left, y: place.top, w: place.length, h: place.height };
+      // Dots and Panel are their face on the floor line, glowing the same way; a Panel's face hides the wall's lights.
+      if (!cells) {
+        fg.fillStyle = RISER;
+        fg.fillRect(place.left, place.top, place.length, place.height);
+      }
+      if (!cells || shape === 'panel') item.cover = { x: place.left, y: place.top, w: place.length, h: place.height };
       // One glow over the riser per segment, wide enough that they join.
       const gw = n === 1 ? place.length * 0.65 : Math.max(spacing * 1.2, 30 * u);
       for (const seg of place.segments) {
@@ -682,11 +732,11 @@ function buildFront(bg, fg, w, h, layout) {
       return item;
     } else {
       // Upright at the side, its LEDs one above the other; a little light on the floor beside it.
-      box(fg, place.left, place.top, place.width, place.length, 2 * u);
-      // The pool beside it, towards the middle of the stage, in the colour of its lowest segment.
+      if (!cells) box(fg, place.left, place.top, place.width, place.length, 2 * u);
+      // The pool beside it, towards the middle of the stage, in the colour of its lowest segment (lamp or block).
       const dir = f.x < 0.5 ? 1 : -1;
       const px = 30 * u, py = px * 0.22;
-      item.under.push({ sprite: 'round', x: place.x + dir * 6 * u - px, y: floorY + 2 * u - py, w: 2 * px, h: 2 * py, seg: n - 1, a: FLOOR_POOL });
+      item.under.push({ sprite: 'round', x: place.x + dir * 6 * u - px, y: floorY + 2 * u - py, w: 2 * px, h: 2 * py, seg: cells ? lowest(place.cells) : n - 1, a: FLOOR_POOL });
     }
 
     // The LEDs along the housing (a lamp's and a panel's are placed above). A strip is a line, one stretch per segment.
@@ -699,7 +749,7 @@ function buildFront(bg, fg, w, h, layout) {
           : [[place.left + along * k2, midY], [place.left + along * (k2 + 1), midY]];
         item.lines.push({ pts, seg: k2, width: Math.max(1.4, 2 * s), glow: Math.max(4, 7 * s) });
       }
-    } else if (!strip && !lamp && !panel) {
+    } else if (!strip && !lamp && !panel && !cells) {
       const pitch = place.length / place.leds.length;
       const r = Math.max(0.8, Math.min(1.9 * s, pitch * 0.36));
       const glow = Math.max(2.5, r * 3.2);
