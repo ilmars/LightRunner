@@ -3,7 +3,7 @@
 // a bar its length (w), thickness (h) and angle; a beam its angle and reach; an outline its width (w) and height (h).
 // Lengths along an angle are measured in the plan's proportions, as a fraction of its width.
 
-import { BEAM_REACH, PLAN_ASPECT, barAxis } from '../shared/stage.js';
+import { BEAM_REACH, DOT_LAYOUTS, PLAN_ASPECT, barAxis } from '../shared/stage.js';
 import { HANGS, hangsOf } from '../shared/stageview.js';
 
 /** A new bar: a fifth of the plan wide, and thin. */
@@ -12,6 +12,13 @@ export const BAR_THICKNESS = 0.03;
 /** A new outline: a box about the size of a drum riser. */
 export const OUTLINE_W = 0.12;
 export const OUTLINE_H = 0.25;
+/** A new Dots (a cluster or blinder: tall and narrow) or Panel (a square of blocks). */
+export const DOTS_W = 0.06;
+export const DOTS_H = 0.14;
+export const PANEL_W = 0.12;
+export const PANEL_H = 0.12;
+/** The starting box of each shape that is a box on the plan. */
+const BOXES = { outline: [OUTLINE_W, OUTLINE_H], dots: [DOTS_W, DOTS_H], panel: [PANEL_W, PANEL_H] };
 /** Nothing can be made shorter or thinner than this. */
 export const MIN_LENGTH = 0.02;
 export const MIN_THICKNESS = 0.01;
@@ -54,15 +61,36 @@ export function setShape(f, shape, inSmoke = false) {
   } else if (shape === 'beam') {
     Object.assign(f, { angle: -90, reach: BEAM_REACH });
     drop(f, 'w', 'h');
-  } else if (shape === 'outline') {
-    Object.assign(f, { w: OUTLINE_W, h: OUTLINE_H });
+  } else if (BOXES[shape]) {
+    const [w, h] = BOXES[shape];
+    Object.assign(f, { w, h });
     drop(f, 'angle', 'reach');
     // Near an edge it moves just enough to fit on the plan.
-    f.x = round(clamp(f.x, OUTLINE_W / 2, 1 - OUTLINE_W / 2));
-    f.y = round(clamp(f.y, OUTLINE_H / 2, 1 - OUTLINE_H / 2));
+    f.x = round(clamp(f.x, w / 2, 1 - w / 2));
+    f.y = round(clamp(f.y, h / 2, 1 - h / 2));
   } else {
     drop(f, 'w', 'h', 'angle', 'reach');
   }
+  if (shape !== 'dots') drop(f, 'layout', 'perRow', 'snake');
+}
+
+/** How a Dots fixture lays out its lamps; 'row' is the usual one, so it is stored as nothing. A layout not offered is ignored. */
+export function setDotsLayout(f, layout) {
+  if (!DOT_LAYOUTS.includes(layout)) return;
+  if (layout === 'row') delete f.layout;
+  else f.layout = layout;
+}
+
+/** How many lamps (or blocks) go in a row; nothing, 0 or a part of a lamp takes it back to the automatic count. */
+export function setPerRow(f, n) {
+  if (Number.isInteger(n) && n > 0) f.perRow = n;
+  else delete f.perRow;
+}
+
+/** Every second row runs the other way (a snake); off is stored as nothing. */
+export function setSnake(f, on) {
+  if (on) f.snake = true;
+  else delete f.snake;
 }
 
 /** Store a bar the way angles need it (an upright bar from before angles gets angle 90); returns its axis. */
@@ -163,7 +191,7 @@ export function boundsOf(f, inSmoke = false) {
     const r = (angle * Math.PI) / 180, cos = Math.abs(Math.cos(r)), sin = Math.abs(Math.sin(r));
     ex = (length / 2) * cos + (thickness / (2 * PLAN_ASPECT)) * sin;
     ey = (length / 2) * sin * PLAN_ASPECT + (thickness / 2) * cos;
-  } else if (shape === 'outline') {
+  } else if (shape === 'outline' || shape === 'dots' || shape === 'panel') {
     ex = (f.w ?? 0) / 2;
     ey = (f.h ?? 0) / 2;
   }
@@ -211,7 +239,7 @@ export function moveTogether(list, starts, dx, dy) {
  * After a handle changed `lead` (from `leadStart`, a copy taken when the drag began), give each of `others` the same
  * change from where it started (`starts`, copies in the same order). `how` is the handle: 'start' or 'end' (a bar's
  * length, that end moving and the other staying put), 'thick', 'turn', 'tip' (a beam's aim and reach) or 'corner' (an
- * outline's size). Each stays within its own limits, as with its own handle.
+ * outline's, Dots' or Panel's size). Each stays within its own limits, as with its own handle.
  */
 export function changeTogether(lead, how, leadStart, others, starts) {
   if (how === 'tip') {
@@ -224,9 +252,11 @@ export function changeTogether(lead, how, leadStart, others, starts) {
     return;
   }
   if (how === 'corner') {
+    const [leadW, leadH] = BOXES[shapeOf(leadStart)] ?? BOXES.outline;
     others.forEach((f, k) => {
-      f.w = round(clamp((starts[k].w ?? OUTLINE_W) + (lead.w - (leadStart.w ?? OUTLINE_W)), MIN_LENGTH, 1));
-      f.h = round(clamp((starts[k].h ?? OUTLINE_H) + (lead.h - (leadStart.h ?? OUTLINE_H)), MIN_LENGTH, 1));
+      const [boxW, boxH] = BOXES[shapeOf(starts[k])] ?? BOXES.outline;
+      f.w = round(clamp((starts[k].w ?? boxW) + (lead.w - (leadStart.w ?? leadW)), MIN_LENGTH, 1));
+      f.h = round(clamp((starts[k].h ?? boxH) + (lead.h - (leadStart.h ?? leadH)), MIN_LENGTH, 1));
     });
     return;
   }
