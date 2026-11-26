@@ -1,6 +1,7 @@
 // Stage plan editing for the Patch page: shapes, turning and resizing. No DOM, so it can be tested.
 // A fixture's x and y are its middle, as fractions of the plan. What each shape keeps (see web/shared/stage.js):
-// a bar its length (w), thickness (h) and angle; a beam its angle and reach; an outline its width (w) and height (h).
+// a bar its length (w), thickness (h) and angle; a beam its angle and reach; an outline its width (w) and height (h);
+// Dots and Panel a box (w, h) like an outline, plus their layout, perRow and snake choices.
 // Lengths along an angle are measured in the plan's proportions, as a fraction of its width.
 
 import { BEAM_REACH, DOT_LAYOUTS, PLAN_ASPECT, barAxis } from '../shared/stage.js';

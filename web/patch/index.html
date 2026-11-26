@@ -211,12 +211,27 @@
           <button type="button" role="radio" data-shape="beam">Beam</button>
           <button type="button" role="radio" data-shape="bar">Bar</button>
           <button type="button" role="radio" data-shape="outline">Outline</button>
+          <button type="button" role="radio" data-shape="dots">Dots</button>
+          <button type="button" role="radio" data-shape="panel">Panel</button>
           <button type="button" role="radio" data-shape="smoke">Smoke</button>
         </div>
         <span id="planTurn" class="plan-turn" hidden>
           <span id="planAngle" class="plan-angle"></span>
           <button type="button" class="ds-btn ds-btn--quiet" data-angle="0">Across</button>
           <button type="button" class="ds-btn ds-btn--quiet" data-angle="90">Upright</button>
+        </span>
+        <span id="planCellsTools" class="plan-cells" hidden>
+          <div id="planLayout" class="ds-seg" role="radiogroup" aria-label="Layout">
+            <button type="button" role="radio" data-layout="row">Row</button>
+            <button type="button" role="radio" data-layout="grid">Grid</button>
+            <button type="button" role="radio" data-layout="ring">Ring</button>
+            <button type="button" role="radio" data-layout="flower">Flower</button>
+          </div>
+          <span id="planGridTools" class="plan-grid">
+            <label for="planPerRow" class="ds-caps plan-label">In a row</label>
+            <input id="planPerRow" class="ds-field plan-number" type="number" min="1" step="1" inputmode="numeric" placeholder="Auto" title="Left empty, it is worked out from the size of the box">
+            <span class="ds-seg"><button id="planSnake" type="button" aria-pressed="false" title="Every second row runs the other way">Snake</button></span>
+          </span>
         </span>
         <span class="plan-hangs">
           <label for="planHangs" class="ds-caps plan-label">Hangs on</label>
