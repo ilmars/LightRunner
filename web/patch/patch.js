@@ -1495,10 +1495,9 @@ const planParts = new Map();
 const BOXED = new Set(['outline', 'dots', 'panel']);
 
 /** A Dots fixture's lamps or a Panel's blocks, inside `box` (its mark, the size of its box), in percent of the box. */
-function drawCells(f, box) {
-  const { kind, cells } = planCells(f, segmentsOf(f));
-  const sized = cellBoxOf({ ...f, shape: f.shape ?? shapeOf(f) }) ?? f;
-  const w = sized.w || 1, h = sized.h || 1, left = f.x - w / 2, top = f.y - h / 2;
+function drawCells(sized, box) {
+  const { kind, cells } = planCells(sized, segmentsOf(sized));
+  const { w, h } = sized, left = sized.x - w / 2, top = sized.y - h / 2;
   box.replaceChildren(...cells.map((c) => {
     const cell = el('span', kind === 'panel' ? 'plan-block' : 'plan-lamp');
     Object.assign(cell.style, {
@@ -1526,11 +1525,11 @@ function placeFixture(f) {
     below = Math.abs(Math.sin(r)) * (length / 2) * PLAN_ASPECT + Math.abs(Math.cos(r)) * (thickness / 2);
   } else if (BOXED.has(shape)) {
     // A stored Dots or Panel with no size has its shape's own, as every other view gives it.
-    const sized = cellBoxOf({ ...f, shape }) ?? { w: f.w ?? 0.1, h: f.h ?? 0.1 };
+    const sized = cellBoxOf({ ...f, shape }) ?? { ...f, w: f.w ?? 0.1, h: f.h ?? 0.1 };
     body.style.width = pct(sized.w);
     body.style.height = pct(sized.h);
     below = sized.h / 2;
-    if (shape !== 'outline') drawCells({ ...f, shape }, body.firstElementChild);
+    if (shape !== 'outline') drawCells(sized, body.firstElementChild);
   }
   tag.style.left = pct(f.x);
   tag.style.top = shape === 'bar' || BOXED.has(shape) ? `calc(${pct(f.y + below)} + 3px)` : `calc(${pct(f.y)} + 13px)`;
