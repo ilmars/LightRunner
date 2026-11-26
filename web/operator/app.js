@@ -8,7 +8,7 @@ import { drawStagePicture, shown, shownRgb } from '/shared/stagedraw.js';
 import { keepStageSize, stageGrip, stageViewSwitch, storedStageSize } from '/shared/stagecard.js';
 import { cellBoxOf, fitStageLength } from '/shared/stageview.js';
 import { colourWord, effectSuggestion, lookSuggestion, uniqueName } from '/shared/names.js';
-import { barAxis, barEnds, beamCone, cellsOf, outlineCells } from '/shared/stage.js';
+import { PLAN_ASPECT, barAxis, barEnds, beamCone, cellsOf, outlineCells } from '/shared/stage.js';
 import { HUE_STOPS, WHITE_STOPS, hexRgb, parseChannel, parseHex, rgbHex, stripColour, stripMix, stripPick } from '/shared/colour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -5480,7 +5480,7 @@ function placeManual() {
     const { f } = m;
     const [cx, cy] = toPx(f);
     // The light's drawing (vw × vh, turned by `turn` degrees) and the space it covers on the plan (bw × bh).
-    let vw = 18, vh = 18, turn = 0;
+    let vw = 18, vh = 18, turn = 0, boxed = null;
     if (m.shape === 'bar') {
       const [a, b] = barEnds(f).map(toPx);
       vw = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -5490,7 +5490,7 @@ function placeManual() {
       vw = Math.max(14, (f.w ?? 0) * iw);
       vh = Math.max(14, (f.h ?? 0) * ih);
     } else if (m.shape === 'dots' || m.shape === 'panel') {
-      const boxed = cellBoxOf(f);
+      boxed = cellBoxOf(f);
       vw = Math.max(14, boxed.w * iw);
       vh = Math.max(14, boxed.h * ih);
     }
@@ -5510,7 +5510,7 @@ function placeManual() {
     }
     if (m.shape === 'dots' || m.shape === 'panel') {
       m.vis.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
-      const { cells } = cellsOf(cellBoxOf(f), m.cells.length, { left: 1.5, top: 1.5, width: vw - 3, height: vh - 3 });
+      const { cells } = cellsOf(boxed, m.cells.length, { left: 1.5, top: 1.5, width: vw - 3, height: vh - 3, aspect: (boxed.w * PLAN_ASPECT) / boxed.h });
       for (const c of cells) {
         const e = m.cells[c.segment];
         if (m.shape === 'dots') {

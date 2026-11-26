@@ -24,6 +24,8 @@ export function isStrip(f: ViewFixture): boolean;
 export function panelGrid(leds: number): { cols: number; rows: number };
 export function ledPoints(f: ViewFixture): (Point & { segment: number })[];
 export function hangsOf(f: ViewFixture): Hangs;
+/** The box a new Dots or Panel starts with, and one stored without a size gets. */
+export const CELL_BOX: { dots: { w: number; h: number }; panel: { w: number; h: number } };
 /** A Dots or Panel fixture with its box's size (the shape's own when it has none); null for any other shape. */
 export function cellBoxOf<F extends ViewFixture>(f: F): (F & { w: number; h: number }) | null;
 

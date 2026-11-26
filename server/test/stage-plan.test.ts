@@ -369,6 +369,18 @@ test('another shape drops the Dots choices', () => {
   assert.equal(f.snake, undefined);
 });
 
+test('changing between Dots and Panel drops the layout, perRow and snake', () => {
+  const f: any = { x: 0.5, y: 0.5, shape: 'panel', w: 0.12, h: 0.12, perRow: 4, snake: true };
+  setShape(f, 'dots');
+  assert.equal(f.perRow, undefined);
+  assert.equal(f.snake, undefined);
+  const g: any = { x: 0.5, y: 0.5, shape: 'dots', w: 0.06, h: 0.14, layout: 'grid', perRow: 4, snake: true };
+  setShape(g, 'panel');
+  assert.equal(g.layout, undefined);
+  assert.equal(g.perRow, undefined);
+  assert.equal(g.snake, undefined);
+});
+
 test('Dots choices are stored only when they say something', () => {
   const f: any = { x: 0.5, y: 0.5, shape: 'dots' };
   setDotsLayout(f, 'flower');
@@ -384,6 +396,8 @@ test('Dots choices are stored only when they say something', () => {
   assert.equal(f.perRow, 4);
   setPerRow(f, 1.5);
   assert.equal('perRow' in f, false);
+  setPerRow(f, 4444);
+  assert.equal(f.perRow, 512, 'the server keeps at most 512');
   setPerRow(f, 4);
   setPerRow(f, null);
   assert.equal('perRow' in f, false);

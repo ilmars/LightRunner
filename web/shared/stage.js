@@ -108,7 +108,8 @@ export function gridColumns(count, aspect, perRow = null) {
 /**
  * Where each lamp (Dots) or block (Panel) of a fixture sits in `box` (left, top, width and height, in units that are
  * the same across and down on screen). Each cell's x and y is its middle; a lamp's w and h are its diameter.
- * Cells are listed by segment: index k is segment k.
+ * Cells are listed by segment: index k is segment k. A grid picks its columns from the box's own shape, or from
+ * `box.aspect` (wide over high) when a view draws the box in another shape than the plan's, so every view agrees.
  */
 export function cellsOf(f, count, box) {
   const n = Math.max(1, count);
@@ -141,7 +142,7 @@ export function cellsOf(f, count, box) {
     for (let k = 0; k < 6; k++) cells.push(at(1, -90 + 60 * k));
     if (n === 19) for (let k = 0; k < 6; k++) cells.push(at(2, -90 + 60 * k), at(Math.sqrt(3), -60 + 60 * k));
   } else {
-    const cols = layout === 'row' ? n : gridColumns(n, width / Math.max(height, 1e-9), f.perRow);
+    const cols = layout === 'row' ? n : gridColumns(n, box.aspect ?? width / Math.max(height, 1e-9), f.perRow);
     const rows = Math.ceil(n / cols);
     const cw = width / cols, ch = height / rows;
     const pitch = Math.min(cw, ch);

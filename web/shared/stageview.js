@@ -20,7 +20,7 @@ function shapeOf(f) {
 const segmentsOf = (f) => Math.max(1, Math.floor(Number(f.segments) || 1));
 
 /** The box a Dots or Panel has when it was stored without a size (only hand-edited or imported data): a new one's. */
-const CELL_BOX = { dots: { w: 0.06, h: 0.14 }, panel: { w: 0.12, h: 0.12 } };
+export const CELL_BOX = { dots: { w: 0.06, h: 0.14 }, panel: { w: 0.12, h: 0.12 } };
 
 /**
  * A Dots or Panel fixture with its box's size (w and h, fractions of the plan), the shape's own size standing in for

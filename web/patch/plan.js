@@ -5,7 +5,7 @@
 // Lengths along an angle are measured in the plan's proportions, as a fraction of its width.
 
 import { BEAM_REACH, DOT_LAYOUTS, PLAN_ASPECT, barAxis } from '../shared/stage.js';
-import { HANGS, hangsOf } from '../shared/stageview.js';
+import { CELL_BOX, HANGS, hangsOf } from '../shared/stageview.js';
 
 /** A new bar: a fifth of the plan wide, and thin. */
 export const BAR_LENGTH = 0.2;
@@ -14,12 +14,14 @@ export const BAR_THICKNESS = 0.03;
 export const OUTLINE_W = 0.12;
 export const OUTLINE_H = 0.25;
 /** A new Dots (a cluster or blinder: tall and narrow) or Panel (a square of blocks). */
-export const DOTS_W = 0.06;
-export const DOTS_H = 0.14;
-export const PANEL_W = 0.12;
-export const PANEL_H = 0.12;
+export const DOTS_W = CELL_BOX.dots.w;
+export const DOTS_H = CELL_BOX.dots.h;
+export const PANEL_W = CELL_BOX.panel.w;
+export const PANEL_H = CELL_BOX.panel.h;
 /** The starting box of each shape that is a box on the plan. */
 const BOXES = { outline: [OUTLINE_W, OUTLINE_H], dots: [DOTS_W, DOTS_H], panel: [PANEL_W, PANEL_H] };
+/** The most blocks or lamps in a row that the show file accepts. */
+export const MAX_PER_ROW = 512;
 /** Nothing can be made shorter or thinner than this. */
 export const MIN_LENGTH = 0.02;
 export const MIN_THICKNESS = 0.01;
@@ -72,7 +74,7 @@ export function setShape(f, shape, inSmoke = false) {
   } else {
     drop(f, 'w', 'h', 'angle', 'reach');
   }
-  if (shape !== 'dots') drop(f, 'layout', 'perRow', 'snake');
+  drop(f, 'layout', 'perRow', 'snake');
 }
 
 /** How a Dots fixture lays out its lamps; 'row' is the usual one, so it is stored as nothing. A layout not offered is ignored. */
@@ -84,7 +86,7 @@ export function setDotsLayout(f, layout) {
 
 /** How many lamps (or blocks) go in a row; nothing, 0 or a part of a lamp takes it back to the automatic count. */
 export function setPerRow(f, n) {
-  if (Number.isInteger(n) && n > 0) f.perRow = n;
+  if (Number.isInteger(n) && n > 0) f.perRow = Math.min(n, MAX_PER_ROW);
   else delete f.perRow;
 }
 

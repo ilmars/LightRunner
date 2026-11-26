@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DOT_LAYOUTS, cellsOf, flowerFits, gridColumns, planCells } from '../../web/shared/stage.js';
+import { DOT_LAYOUTS, PLAN_ASPECT, cellsOf, flowerFits, gridColumns, planCells } from '../../web/shared/stage.js';
 
 const near = (a: number, b: number, what = '') => assert.ok(Math.abs(a - b) < 1e-6, `${what} ${a} is not ${b}`);
 const square = { left: 0, top: 0, width: 100, height: 100 };
@@ -139,4 +139,16 @@ test('no layout of dots overlaps, on screen', () => {
     const { cells } = planCells({ shape: 'dots', layout, x: 0.5, y: 0.5, w: 0.2, h: 0.1 }, n);
     noOverlap(cells.map((c) => ({ ...c, x: c.x * 2.4, w: c.w * 2.4 })));
   }
+});
+
+test('a grid in a box of another shape picks its columns from the plan shape when given the aspect', () => {
+  // The small map's box is far wider than the plan's: without the aspect, 8 blocks would be one row there.
+  const f = { shape: 'panel', x: 0.5, y: 0.5, w: 0.12, h: 0.12 };
+  const aspect = (f.w * PLAN_ASPECT) / f.h;
+  const plan = planCells(f, 8).cells;
+  const rowsOf = (cells: any[]) => new Set(cells.map((c) => Math.round(c.y * 1e6))).size;
+  const wide = { left: 0, top: 0, width: 500, height: 94 };
+  assert.equal(rowsOf(cellsOf(f, 8, wide).cells), 1, 'by its own box it would be one row');
+  assert.equal(rowsOf(cellsOf(f, 8, { ...wide, aspect }).cells), rowsOf(plan));
+  assert.equal(rowsOf(plan), 2);
 });

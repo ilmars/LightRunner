@@ -13,6 +13,7 @@ export const DOTS_W: number;
 export const DOTS_H: number;
 export const PANEL_W: number;
 export const PANEL_H: number;
+export const MAX_PER_ROW: number;
 export const MIN_LENGTH: number;
 export const MIN_THICKNESS: number;
 export function shapeOf(f: PlanFixture, inSmoke?: boolean): Shape;
