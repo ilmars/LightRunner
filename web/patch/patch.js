@@ -15,7 +15,7 @@ import { rebasePatch } from './rebase.js';
 import { PLAN_ASPECT, barAxis, beamCone, flowerFits, planCells } from '../shared/stage.js';
 import { drawStagePicture } from '../shared/stagedraw.js';
 import { keepStageSize, stageGrip, storedStageSize } from '../shared/stagecard.js';
-import { fitStageLength, frontPlacement, frontScene, hangsOf } from '../shared/stageview.js';
+import { cellBoxOf, fitStageLength, frontPlacement, frontScene, hangsOf } from '../shared/stageview.js';
 import { request, startClock, watchState } from '../shared/appbar.js';
 import { setupFullscreen } from '../shared/fullscreen.js';
 import { setupPageTabs } from '../shared/pagetabs.js';
@@ -1497,7 +1497,8 @@ const BOXED = new Set(['outline', 'dots', 'panel']);
 /** A Dots fixture's lamps or a Panel's blocks, inside `box` (its mark, the size of its box), in percent of the box. */
 function drawCells(f, box) {
   const { kind, cells } = planCells(f, segmentsOf(f));
-  const w = f.w || 1, h = f.h || 1, left = f.x - w / 2, top = f.y - h / 2;
+  const sized = cellBoxOf({ ...f, shape: f.shape ?? shapeOf(f) }) ?? f;
+  const w = sized.w || 1, h = sized.h || 1, left = f.x - w / 2, top = f.y - h / 2;
   box.replaceChildren(...cells.map((c) => {
     const cell = el('span', kind === 'panel' ? 'plan-block' : 'plan-lamp');
     Object.assign(cell.style, {
@@ -1524,10 +1525,12 @@ function placeFixture(f) {
     const r = (angle * Math.PI) / 180;
     below = Math.abs(Math.sin(r)) * (length / 2) * PLAN_ASPECT + Math.abs(Math.cos(r)) * (thickness / 2);
   } else if (BOXED.has(shape)) {
-    body.style.width = pct(f.w ?? 0.1);
-    body.style.height = pct(f.h ?? 0.1);
-    below = (f.h ?? 0.1) / 2;
-    if (shape !== 'outline') drawCells(f, body.firstElementChild);
+    // A stored Dots or Panel with no size has its shape's own, as every other view gives it.
+    const sized = cellBoxOf({ ...f, shape }) ?? { w: f.w ?? 0.1, h: f.h ?? 0.1 };
+    body.style.width = pct(sized.w);
+    body.style.height = pct(sized.h);
+    below = sized.h / 2;
+    if (shape !== 'outline') drawCells({ ...f, shape }, body.firstElementChild);
   }
   tag.style.left = pct(f.x);
   tag.style.top = shape === 'bar' || BOXED.has(shape) ? `calc(${pct(f.y + below)} + 3px)` : `calc(${pct(f.y)} + 13px)`;
@@ -1881,6 +1884,7 @@ function frontLayout() {
   return {
     fixtures: show.fixtures.map((f) => ({
       id: f.id, name: f.name, x: f.x, y: f.y, w: f.w ?? null, h: f.h ?? null, segments: segmentsOf(f), reversed: f.reversed ?? false,
+      layout: f.layout ?? null, perRow: f.perRow ?? null, snake: f.snake ?? false,
       shape: shapeOf(f, inSmokeGroup(f)), angle: f.angle ?? null, reach: f.reach ?? null,
       leds: (show.profiles.find((p) => p.id === f.profile) ?? profileById.get(f.profile))?.leds ?? null, hangs: f.hangs ?? null,
     })),
