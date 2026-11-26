@@ -224,6 +224,29 @@ test('a shape set up here is kept when the file has none (a Lightkey project)', 
   assert.deepEqual([l1.shape, l1.w, l1.h], ['outline', 0.12, 0.2]);
 });
 
+test('a Lightkey file keeps our Dots or Panel, its choices and its size', () => {
+  for (const ours of [{ shape: 'dots', layout: 'flower', w: 0.06, h: 0.14 }, { shape: 'panel', perRow: 4, snake: true, w: 0.12, h: 0.12 }]) {
+    const current = rig();
+    Object.assign(current.fixtures.find((f) => f.id === 'b1')!, ours);
+    const incoming = rig();
+    Object.assign(incoming.fixtures.find((f) => f.id === 'b1')!, { w: 0.2, h: 0, address: 300 });
+    const out = applyPicks(current, incoming, [{ kind: 'fixture', id: 'b1', change: 'changed' }]);
+    const b1 = out.fixtures.find((f) => f.id === 'b1')!;
+    assert.equal(b1.address, 300);
+    for (const [k, v] of Object.entries(ours)) assert.equal(b1[k as keyof typeof b1], v, k);
+  }
+});
+
+test('a change of layout, in a row or snake is a change on the stage plan', () => {
+  for (const change of [{ layout: 'ring' }, { perRow: 3 }, { snake: true }]) {
+    const current = rig();
+    Object.assign(current.fixtures.find((f) => f.id === 'b1')!, { shape: 'dots', layout: 'grid', perRow: 2, snake: false });
+    const incoming = rig();
+    Object.assign(incoming.fixtures.find((f) => f.id === 'b1')!, { shape: 'dots', layout: 'grid', perRow: 2, snake: false }, change);
+    assert.deepEqual(diffShows(current, incoming).find((i) => i.id === 'b1')?.details, ['changed on the stage plan'], JSON.stringify(change));
+  }
+});
+
 test('a file that has shapes is compared and taken as usual', () => {
   const current = rig();
   const incoming = rig();

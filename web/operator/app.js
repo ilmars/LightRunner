@@ -6,9 +6,9 @@ import { setupFullscreen } from '/shared/fullscreen.js';
 import { setupPageTabs } from '/shared/pagetabs.js';
 import { drawStagePicture, shown, shownRgb } from '/shared/stagedraw.js';
 import { keepStageSize, stageGrip, stageViewSwitch, storedStageSize } from '/shared/stagecard.js';
-import { fitStageLength } from '/shared/stageview.js';
+import { cellBoxOf, fitStageLength } from '/shared/stageview.js';
 import { colourWord, effectSuggestion, lookSuggestion, uniqueName } from '/shared/names.js';
-import { barAxis, barEnds, beamCone, outlineCells } from '/shared/stage.js';
+import { PLAN_ASPECT, barAxis, barEnds, beamCone, cellsOf, outlineCells } from '/shared/stage.js';
 import { HUE_STOPS, WHITE_STOPS, hexRgb, parseChannel, parseHex, rgbHex, stripColour, stripMix, stripPick } from '/shared/colour.js';
 
 const $ = (id) => document.getElementById(id);
@@ -5407,7 +5407,7 @@ function buildManual() {
     const segs = Math.max(1, f.segments ?? 1);
     // As the stage view draws it (a light in a smoke group is never here; a lone "smoke" light is a spot).
     const stored = f.shape ?? (f.w || f.h ? 'bar' : 'dot');
-    const shape = stored === 'bar' || stored === 'outline' || stored === 'beam' ? stored : 'dot';
+    const shape = stored === 'bar' || stored === 'outline' || stored === 'beam' || stored === 'dots' || stored === 'panel' ? stored : 'dot';
     const button = el('button', 'mfix');
     const wrap = el('span', 'mshape');
     let vis, cells, cone = null;
@@ -5416,6 +5416,12 @@ function buildManual() {
       vis = document.createElementNS(SVG_NS, 'svg');
       vis.classList.add('mvis', 'outline');
       cells = Array.from({ length: segs }, () => document.createElementNS(SVG_NS, 'polyline'));
+      vis.append(...cells);
+    } else if (shape === 'dots' || shape === 'panel') {
+      // Lamps or blocks: one circle or rect per segment, cells[s] being segment s (placed in placeManual).
+      vis = document.createElementNS(SVG_NS, 'svg');
+      vis.classList.add('mvis', 'cells');
+      cells = Array.from({ length: segs }, () => document.createElementNS(SVG_NS, shape === 'dots' ? 'circle' : 'rect'));
       vis.append(...cells);
     } else {
       vis = el('span', 'mvis');
@@ -5474,7 +5480,7 @@ function placeManual() {
     const { f } = m;
     const [cx, cy] = toPx(f);
     // The light's drawing (vw × vh, turned by `turn` degrees) and the space it covers on the plan (bw × bh).
-    let vw = 18, vh = 18, turn = 0;
+    let vw = 18, vh = 18, turn = 0, boxed = null;
     if (m.shape === 'bar') {
       const [a, b] = barEnds(f).map(toPx);
       vw = Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]));
@@ -5483,6 +5489,10 @@ function placeManual() {
     } else if (m.shape === 'outline') {
       vw = Math.max(14, (f.w ?? 0) * iw);
       vh = Math.max(14, (f.h ?? 0) * ih);
+    } else if (m.shape === 'dots' || m.shape === 'panel') {
+      boxed = cellBoxOf(f);
+      vw = Math.max(14, boxed.w * iw);
+      vh = Math.max(14, boxed.h * ih);
     }
     const t = (turn * Math.PI) / 180, cos = Math.abs(Math.cos(t)), sin = Math.abs(Math.sin(t));
     const bw = vw * cos + vh * sin, bh = vw * sin + vh * cos;
@@ -5497,6 +5507,18 @@ function placeManual() {
       outlineCells({ left: 1.5, top: 1.5, width: vw - 3, height: vh - 3 }, m.cells.length, f.reversed).forEach((points, s) => {
         m.cells[s].setAttribute('points', points.map((p) => p.join(',')).join(' '));
       });
+    }
+    if (m.shape === 'dots' || m.shape === 'panel') {
+      m.vis.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+      const { cells } = cellsOf(boxed, m.cells.length, { left: 1.5, top: 1.5, width: vw - 3, height: vh - 3, aspect: (boxed.w * PLAN_ASPECT) / boxed.h });
+      for (const c of cells) {
+        const e = m.cells[c.segment];
+        if (m.shape === 'dots') {
+          Object.entries({ cx: c.x, cy: c.y, r: Math.max(1, Math.min(c.w, c.h) / 2) }).forEach(([k, v]) => e.setAttribute(k, String(v)));
+        } else {
+          Object.entries({ x: c.x - c.w / 2, y: c.y - c.h / 2, width: c.w, height: c.h }).forEach(([k, v]) => e.setAttribute(k, String(v)));
+        }
+      }
     }
     // The light, 5 px, then its 11 px name; the light's middle sits at its place on the plan.
     const content = bh + 16;
@@ -5628,6 +5650,7 @@ function paintManual() {
         m.painted[s] = c;
         // An outline's cells are strokes; a dark one is the faint shape, as elsewhere on the plan.
         if (m.shape === 'outline') cell.style.stroke = c || DARK_SHAPE;
+        else if (m.shape === 'dots' || m.shape === 'panel') cell.style.fill = c || DARK_SHAPE;
         else cell.style.background = c;
       }
     });

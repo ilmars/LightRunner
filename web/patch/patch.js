@@ -4,18 +4,18 @@
 // show again and does its own changes again on top (rebase.js).
 
 import {
-  HANGS_CHOICES, aimBeam, alignFixtures, changeTogether, guessHangs, moveTogether, placeRow, resizeEnd, resizeOutline, resizeThickness, setBarAngle, setHangs, setShape, shapeOf,
-  spaceEvenly, touches, turnBar,
+  HANGS_CHOICES, aimBeam, alignFixtures, changeTogether, guessHangs, moveTogether, placeRow, resizeEnd, resizeOutline, resizeThickness, setBarAngle, setDotsLayout,
+  setHangs, setPerRow, setShape, setSnake, shapeOf, spaceEvenly, touches, turnBar,
 } from './plan.js';
 import {
   JOBS, addChannel, channelRows, compareRows, copyOf, isReadOnly, moveRow, newTypeId, removeRow, repeatLastSegment, segmentCount,
   ledsAreValid, setJob, setKelvin, setSixteenBit, setValue, summary, validateType,
 } from './types.js';
 import { rebasePatch } from './rebase.js';
-import { PLAN_ASPECT, barAxis, beamCone } from '../shared/stage.js';
+import { PLAN_ASPECT, barAxis, beamCone, flowerFits, planCells } from '../shared/stage.js';
 import { drawStagePicture } from '../shared/stagedraw.js';
 import { keepStageSize, stageGrip, storedStageSize } from '../shared/stagecard.js';
-import { fitStageLength, frontPlacement, frontScene, hangsOf } from '../shared/stageview.js';
+import { cellBoxOf, fitStageLength, frontPlacement, frontScene, hangsOf } from '../shared/stageview.js';
 import { request, startClock, watchState } from '../shared/appbar.js';
 import { setupFullscreen } from '../shared/fullscreen.js';
 import { setupPageTabs } from '../shared/pagetabs.js';
@@ -132,7 +132,9 @@ const footprint = (f) => profileById.get(f.profile)?.channels ?? 1;
 /** Segments in a fixture type: the most times any colour repeats (a bar of 8 pixels has 8). Same rule as the engine. */
 function segmentsOf(f) {
   const channels = (show.profiles.find((p) => p.id === f.profile) ?? profileById.get(f.profile))?.channels;
-  return Array.isArray(channels) ? segmentsOfChannels(channels) : 1; // a built-in summary has only a channel count: one segment
+  if (Array.isArray(channels)) return segmentsOfChannels(channels);
+  // A built-in type's summary has only a channel count, with the server's segment count beside it.
+  return Math.max(1, profileById.get(f.profile)?.segments ?? 1);
 }
 /** The same rule on a channel list. */
 function segmentsOfChannels(channels) {
@@ -1489,6 +1491,22 @@ function handle(cls, how, title, cursor, f, move) {
 /** The elements drawn for each fixture, so a drag can move them without drawing the whole plan again. */
 const planParts = new Map();
 
+/** The shapes that are a box on the plan (a width and a height), with the corner handle. */
+const BOXED = new Set(['outline', 'dots', 'panel']);
+
+/** A Dots fixture's lamps or a Panel's blocks, inside `box` (its mark, the size of its box), in percent of the box. */
+function drawCells(sized, box) {
+  const { kind, cells } = planCells(sized, segmentsOf(sized));
+  const { w, h } = sized, left = sized.x - w / 2, top = sized.y - h / 2;
+  box.replaceChildren(...cells.map((c) => {
+    const cell = el('span', kind === 'panel' ? 'plan-block' : 'plan-lamp');
+    Object.assign(cell.style, {
+      left: pct((c.x - left) / w), top: pct((c.y - top) / h), width: pct(c.w / w), height: pct(c.h / h),
+    });
+    return cell;
+  }));
+}
+
 /** Put a fixture's elements where it is now: its mark, its label, and a beam's cone and tip. */
 function placeFixture(f) {
   const parts = planParts.get(f.id);
@@ -1505,13 +1523,16 @@ function placeFixture(f) {
     body.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
     const r = (angle * Math.PI) / 180;
     below = Math.abs(Math.sin(r)) * (length / 2) * PLAN_ASPECT + Math.abs(Math.cos(r)) * (thickness / 2);
-  } else if (shape === 'outline') {
-    body.style.width = pct(f.w ?? 0.1);
-    body.style.height = pct(f.h ?? 0.1);
-    below = (f.h ?? 0.1) / 2;
+  } else if (BOXED.has(shape)) {
+    // A stored Dots or Panel with no size has its shape's own, as every other view gives it.
+    const sized = cellBoxOf({ ...f, shape }) ?? { ...f, w: f.w ?? 0.1, h: f.h ?? 0.1 };
+    body.style.width = pct(sized.w);
+    body.style.height = pct(sized.h);
+    below = sized.h / 2;
+    if (shape !== 'outline') drawCells(sized, body.firstElementChild);
   }
   tag.style.left = pct(f.x);
-  tag.style.top = shape === 'bar' || shape === 'outline' ? `calc(${pct(f.y + below)} + 3px)` : `calc(${pct(f.y)} + 13px)`;
+  tag.style.top = shape === 'bar' || BOXED.has(shape) ? `calc(${pct(f.y + below)} + 3px)` : `calc(${pct(f.y)} + 13px)`;
   if (cone) {
     const c = beamCone(f);
     cone.setAttribute('points', [c.lamp, c.left, c.right].map((p) => `${p.x * 100},${p.y * 100}`).join(' '));
@@ -1592,7 +1613,7 @@ function renderStage() {
         handle('turn', 'turn', 'Drag to turn it (hold Shift to turn freely)', 'grab', f, (p, e) => turnBar(f, p, e.shiftKey)),
       );
     }
-    if (selected && shape === 'outline') {
+    if (selected && BOXED.has(shape)) {
       body.append(handle('corner', 'corner', 'Drag to change its size', 'nwse-resize', f, (p) => resizeOutline(f, p)));
     }
     if (selected && shape === 'beam') {
@@ -1650,8 +1671,34 @@ const SHAPE_HINTS = {
   beam: 'Drag the round handle at the tip to aim it and set how far it reaches.',
   bar: 'Drag the handles to change its length and thickness, or the one past its end to turn it.',
   outline: 'For a strip round something. Drag the corner handle to change its size.',
+  dots: 'For a light with separate lamps, like a cluster or a blinder. Drag the corner handle to change its size.',
+  panel: 'For a light whose face is cut into blocks, like an LED panel. Drag the corner handle to change its size.',
   smoke: 'For a smoke or haze machine.',
 };
+const FLOWER_WARNING = 'Flower needs 7 or 19 lamps; drawn as a ring.';
+
+/** The value every one of `list` has for `pick`, or undefined when they differ. */
+const shared = (list, pick) => {
+  const values = new Set(list.map(pick));
+  return values.size === 1 ? [...values][0] : undefined;
+};
+
+/** The choices of Dots and Panel: Layout (Dots), and In a row and Snake (Panel, and a Dots grid). */
+function renderCellsTools(chosen, shape) {
+  const boxed = shape === 'dots' || shape === 'panel';
+  $('planCellsTools').hidden = !boxed;
+  if (!boxed) return;
+  const layout = shape === 'dots' ? shared(chosen, (f) => f.layout ?? 'row') : undefined;
+  $('planLayout').hidden = shape !== 'dots';
+  for (const b of $('planLayout').children) b.setAttribute('aria-checked', String(b.dataset.layout === layout));
+  $('planGridTools').hidden = shape === 'dots' && layout !== 'grid';
+  const perRow = shared(chosen, (f) => f.perRow ?? null);
+  const field = $('planPerRow');
+  if (document.activeElement !== field) field.value = perRow == null ? '' : String(perRow);
+  const snake = shared(chosen, (f) => Boolean(f.snake));
+  $('planSnake').classList.toggle('on', snake === true);
+  $('planSnake').setAttribute('aria-pressed', String(snake === true));
+}
 
 /** The rows under the plan: the shape of what is selected, and with several, Align and Space evenly. */
 function renderPlanTools() {
@@ -1669,8 +1716,10 @@ function renderPlanTools() {
   const angles = new Set(shape === 'bar' ? chosen.map((f) => Math.round(barAxis(f).angle)) : []);
   $('planTurn').hidden = shape !== 'bar';
   $('planAngle').textContent = angles.size === 1 ? `${[...angles][0]}°` : '';
-  const together = shape === 'bar' || shape === 'beam' || shape === 'outline' ? 'Drag a handle on any of them to change them all the same way.' : '';
-  $('planToolsHint').textContent = chosen.length === 1 ? SHAPE_HINTS[shape] : together;
+  renderCellsTools(chosen, shape);
+  const together = shape === 'bar' || shape === 'beam' || BOXED.has(shape) ? 'Drag a handle on any of them to change them all the same way.' : '';
+  const noFlower = chosen.some((f) => shapeOf(f, inSmokeGroup(f)) === 'dots' && f.layout === 'flower' && !flowerFits(segmentsOf(f)));
+  $('planToolsHint').textContent = noFlower ? FLOWER_WARNING : chosen.length === 1 ? SHAPE_HINTS[shape] : together;
   renderHangs(chosen);
   for (const b of $('planSpace').children) {
     b.disabled = chosen.length < 3;
@@ -1717,6 +1766,38 @@ $('planTurn').addEventListener('click', (ev) => {
   const chosen = chosenFixtures();
   if (!b || !chosen.length) return;
   for (const f of chosen) setBarAngle(f, Number(b.dataset.angle));
+  changed();
+});
+
+/** Each selected fixture that is a Dots or a Panel (a choice there changes only those). */
+const chosenWithCells = (only) => chosenFixtures().filter((f) => {
+  const shape = shapeOf(f, inSmokeGroup(f));
+  return only ? shape === only : shape === 'dots' || shape === 'panel';
+});
+
+$('planLayout').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-layout]');
+  const chosen = chosenWithCells('dots');
+  if (!b || !chosen.length) return;
+  for (const f of chosen) setDotsLayout(f, b.dataset.layout);
+  changed();
+});
+
+$('planPerRow').addEventListener('change', (ev) => {
+  const chosen = chosenWithCells();
+  if (!chosen.length) return;
+  const text = ev.target.value.trim();
+  for (const f of chosen) setPerRow(f, text === '' ? null : Number(text));
+  // The field keeps focus, so show what was kept (a part number or 0 goes back to worked out).
+  ev.target.value = String(chosen[0].perRow ?? '');
+  changed();
+});
+
+$('planSnake').addEventListener('click', () => {
+  const chosen = chosenWithCells();
+  if (!chosen.length) return;
+  const on = !chosen.every((f) => f.snake);
+  for (const f of chosen) setSnake(f, on);
   changed();
 });
 
@@ -1802,6 +1883,7 @@ function frontLayout() {
   return {
     fixtures: show.fixtures.map((f) => ({
       id: f.id, name: f.name, x: f.x, y: f.y, w: f.w ?? null, h: f.h ?? null, segments: segmentsOf(f), reversed: f.reversed ?? false,
+      layout: f.layout ?? null, perRow: f.perRow ?? null, snake: f.snake ?? false,
       shape: shapeOf(f, inSmokeGroup(f)), angle: f.angle ?? null, reach: f.reach ?? null,
       leds: (show.profiles.find((p) => p.id === f.profile) ?? profileById.get(f.profile))?.leds ?? null, hangs: f.hangs ?? null,
     })),

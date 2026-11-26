@@ -78,8 +78,8 @@ const sameItem = (kind: MergeKind, a: Item, b: Item, show: Show, incoming: Show)
 
 /**
  * What our fixture becomes when the file's one is taken. Its shape on the stage plan belongs to this
- * installation, like a group's smoke setting: a file whose fixture has no shape, angle or reach (every
- * Lightkey project) keeps ours, and an outline keeps its size too, since a size from Lightkey means a line.
+ * installation, like a group's smoke setting: a file whose fixture has no shape, angle, reach, layout, row length or snake (every
+ * Lightkey project) keeps ours, and an outline, Dots or Panel keeps its size too, since a size from Lightkey means a line.
  * Where it hangs (Hangs on) is kept on its own the same way: a file that doesn't say keeps ours.
  */
 function takenFixture(ours: Fixture, theirs: Fixture): Fixture {
@@ -89,9 +89,10 @@ function takenFixture(ours: Fixture, theirs: Fixture): Fixture {
 }
 
 function takenShape(ours: Fixture, theirs: Fixture): Fixture {
-  if (theirs.shape !== undefined || theirs.angle !== undefined || theirs.reach !== undefined) return theirs;
-  const kept: Partial<Fixture> = { shape: ours.shape, angle: ours.angle, reach: ours.reach };
-  if (ours.shape === 'outline') Object.assign(kept, { w: ours.w, h: ours.h });
+  if (theirs.shape !== undefined || theirs.angle !== undefined || theirs.reach !== undefined
+    || theirs.layout !== undefined || theirs.perRow !== undefined || theirs.snake !== undefined) return theirs;
+  const kept: Partial<Fixture> = { shape: ours.shape, angle: ours.angle, reach: ours.reach, layout: ours.layout, perRow: ours.perRow, snake: ours.snake };
+  if (ours.shape === 'outline' || ours.shape === 'dots' || ours.shape === 'panel') Object.assign(kept, { w: ours.w, h: ours.h });
   const out = { ...theirs };
   for (const [k, v] of Object.entries(kept)) {
     if (v === undefined) delete out[k as keyof Fixture];
@@ -133,7 +134,8 @@ function describe(kind: MergeKind, a: Item, b: Item, show: Show, incoming: Show)
       if (fa.profile !== fb.profile) out.push(`type ${fa.profile} → ${fb.profile}`);
       if (fa.universe !== fb.universe || fa.address !== fb.address) out.push(`address ${fa.universe}/${fa.address} → ${fb.universe}/${fb.address}`);
       if (fa.x !== fb.x || fa.y !== fb.y || fa.w !== fb.w || fa.h !== fb.h) out.push('moved on the stage plan');
-      if (fa.shape !== fb.shape || fa.angle !== fb.angle || fa.reach !== fb.reach) out.push('changed on the stage plan');
+      if (fa.shape !== fb.shape || fa.angle !== fb.angle || fa.reach !== fb.reach
+        || fa.layout !== fb.layout || fa.perRow !== fb.perRow || fa.snake !== fb.snake) out.push('changed on the stage plan');
       if (fa.hangs !== fb.hangs) out.push(`hangs on ${fa.hangs ?? 'guessed'} → ${fb.hangs ?? 'guessed'}`);
       if (fa.gamma !== fb.gamma) out.push('dimming curve changed');
       if (!!fa.reversed !== !!fb.reversed) out.push(fb.reversed ? 'reversed on' : 'reversed off');

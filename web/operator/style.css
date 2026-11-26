@@ -866,6 +866,10 @@ body:not(.phone) .rows.two-col .row .pct { grid-column: 2; grid-row: 1 / 3; alig
 /* An outline: one stroke per segment round its edge. */
 .mvis.outline { background: none; border-radius: 0; overflow: visible; }
 .mvis.outline polyline { fill: none; stroke-width: 3; stroke-linejoin: round; opacity: 0.85; }
+/* Dots and Panel: a circle or block per segment, filled with its colour. */
+.mvis.cells { background: none; border-radius: 0; overflow: visible; }
+.mvis.cells circle, .mvis.cells rect { opacity: 0.85; }
+.mvis.cells rect { rx: 2px; }
 /* Beams' cones, under every button and never in the way of a tap. */
 .m-cones { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .mvis > i { flex: 1 1 0; opacity: 0.85; }

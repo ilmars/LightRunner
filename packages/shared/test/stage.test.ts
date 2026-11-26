@@ -31,3 +31,14 @@ test('a stored shape wins, and the new fields pass the schema', () => {
   assert.deepEqual([fixture(again, 'p1').angle, fixture(again, 'p1').reach], [-90, 0.15]);
   assert.throws(() => parseShow({ ...JSON.parse(JSON.stringify(show)), fixtures: [{ ...fixture(show, 'p1'), shape: 'star' }] }));
 });
+
+test('Dots and Panel and their choices pass the schema; bad ones do not', () => {
+  const show = rig();
+  const parse = (extra: object) => parseShow({ ...JSON.parse(JSON.stringify(show)), fixtures: show.fixtures.map((f) => (f.id === 'p1' ? { ...f, ...extra } : f)) });
+  const ok = parse({ shape: 'dots', layout: 'flower', perRow: 3, snake: true }).fixtures.find((f) => f.id === 'p1')!;
+  assert.deepEqual([ok.shape, ok.layout, ok.perRow, ok.snake], ['dots', 'flower', 3, true]);
+  assert.equal(parse({ shape: 'panel' }).fixtures.find((f) => f.id === 'p1')!.shape, 'panel');
+  assert.throws(() => parse({ shape: 'dots', layout: 'hex' }));
+  assert.throws(() => parse({ shape: 'dots', perRow: 0 }));
+  assert.throws(() => parse({ shape: 'dots', perRow: 1.5 }));
+});

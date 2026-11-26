@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BAR_LENGTH, BAR_THICKNESS, HANGS_CHOICES, MIN_THICKNESS, aimBeam, alignFixtures, boundsOf, changeTogether, guessHangs, moveTogether, placeRow, resizeEnd, resizeOutline, resizeThickness,
-  setBarAngle, setHangs, setShape, shapeOf, spaceEvenly, touches, turnBar,
+  setBarAngle, setDotsLayout, setHangs, setPerRow, setShape, setSnake, shapeOf, spaceEvenly, touches, turnBar,
 } from '../../web/patch/plan.js';
 import { BEAM_REACH, barAxis, barEnds, beamCone, beamHalfWidth, outlineCells } from '../../web/shared/stage.js';
 
@@ -344,4 +344,83 @@ test('several outlines grow by the same size', () => {
   dragTogether(lead, [other], 'corner', (f) => resizeOutline(f, { x: 0.4, y: 0.65 }));
   near(other.w, 0.3);
   near(other.h, 0.2);
+});
+
+test('choosing Dots or Panel gives it a starting box and keeps it on the plan', () => {
+  const f: any = { x: 0.99, y: 0.5, shape: 'beam', angle: -90, reach: 0.3 };
+  setShape(f, 'dots');
+  assert.equal(f.shape, 'dots');
+  assert.equal(f.w, 0.06);
+  assert.equal(f.h, 0.14);
+  assert.equal(f.angle, undefined);
+  assert.equal(f.reach, undefined);
+  assert.equal(f.x, 0.97);
+  const p: any = { x: 0.5, y: 0.5 };
+  setShape(p, 'panel');
+  assert.equal(p.w, 0.12);
+  assert.equal(p.h, 0.12);
+});
+
+test('another shape drops the Dots choices', () => {
+  const f: any = { x: 0.5, y: 0.5, shape: 'dots', w: 0.06, h: 0.14, layout: 'ring', perRow: 4, snake: true };
+  setShape(f, 'bar');
+  assert.equal(f.layout, undefined);
+  assert.equal(f.perRow, undefined);
+  assert.equal(f.snake, undefined);
+});
+
+test('changing between Dots and Panel drops the layout, perRow and snake', () => {
+  const f: any = { x: 0.5, y: 0.5, shape: 'panel', w: 0.12, h: 0.12, perRow: 4, snake: true };
+  setShape(f, 'dots');
+  assert.equal(f.perRow, undefined);
+  assert.equal(f.snake, undefined);
+  const g: any = { x: 0.5, y: 0.5, shape: 'dots', w: 0.06, h: 0.14, layout: 'grid', perRow: 4, snake: true };
+  setShape(g, 'panel');
+  assert.equal(g.layout, undefined);
+  assert.equal(g.perRow, undefined);
+  assert.equal(g.snake, undefined);
+});
+
+test('Dots choices are stored only when they say something', () => {
+  const f: any = { x: 0.5, y: 0.5, shape: 'dots' };
+  setDotsLayout(f, 'flower');
+  assert.equal(f.layout, 'flower');
+  setDotsLayout(f, 'row');
+  assert.equal(f.layout, undefined);
+  setDotsLayout(f, 'flower');
+  setDotsLayout(f, 'hex');
+  assert.equal(f.layout, 'flower', 'a layout that is not offered changes nothing');
+  setDotsLayout(f, 'row');
+  assert.equal('layout' in f, false);
+  setPerRow(f, 4);
+  assert.equal(f.perRow, 4);
+  setPerRow(f, 1.5);
+  assert.equal('perRow' in f, false);
+  setPerRow(f, 4444);
+  assert.equal(f.perRow, 512, 'the server keeps at most 512');
+  setPerRow(f, 4);
+  setPerRow(f, null);
+  assert.equal('perRow' in f, false);
+  setSnake(f, true);
+  assert.equal(f.snake, true);
+  setSnake(f, false);
+  assert.equal('snake' in f, false);
+});
+
+test('Dots and Panel take up their box, like an outline', () => {
+  const b = boundsOf({ x: 0.5, y: 0.5, shape: 'panel', w: 0.12, h: 0.12 });
+  near(b.left, 0.44); near(b.right, 0.56); near(b.top, 0.44); near(b.bottom, 0.56);
+  const d = boundsOf({ x: 0.5, y: 0.5, shape: 'dots', w: 0.06, h: 0.14 });
+  near(d.left, 0.47); near(d.bottom, 0.57);
+});
+
+test('several Dots and Panels grow by the same size', () => {
+  const lead: any = { x: 0.3, y: 0.5, shape: 'dots', w: 0.06, h: 0.14 };
+  const other: any = { x: 0.7, y: 0.5, shape: 'dots', w: 0.1, h: 0.1 };
+  const panel: any = { x: 0.5, y: 0.5, shape: 'panel' };
+  dragTogether(lead, [other, panel], 'corner', (f) => resizeOutline(f, { x: 0.4, y: 0.65 }));
+  near(other.w, 0.24, 'dots w');
+  near(other.h, 0.26, 'dots h');
+  near(panel.w, 0.26, 'panel w (own default box as the start)');
+  near(panel.h, 0.28, 'panel h');
 });

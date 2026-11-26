@@ -4,13 +4,15 @@ import type { Point } from '../patch/plan.d.ts';
 
 export type Hangs = 'truss' | 'wall' | 'riser' | 'stand' | 'side';
 
-/** A fixture as the layout gives it to the pages; anything missing may be null. `shape` is 'dot' | 'beam' | 'bar' | 'outline' | 'smoke', `hangs` one of Hangs. */
+/** A fixture as the layout gives it to the pages; anything missing may be null. `shape` is 'dot' | 'beam' | 'bar' | 'outline' | 'dots' | 'panel' | 'smoke', `hangs` one of Hangs. */
 export interface ViewFixture {
   x: number; y: number;
   w?: number | null; h?: number | null;
   shape?: string | null;
   angle?: number | null; reach?: number | null;
+  layout?: string | null; perRow?: number | null; snake?: boolean;
   segments?: number;
+  reversed?: boolean | null;
   leds?: number | null;
   hangs?: string | null;
 }
@@ -22,6 +24,10 @@ export function isStrip(f: ViewFixture): boolean;
 export function panelGrid(leds: number): { cols: number; rows: number };
 export function ledPoints(f: ViewFixture): (Point & { segment: number })[];
 export function hangsOf(f: ViewFixture): Hangs;
+/** The box a new Dots or Panel starts with, and one stored without a size gets. */
+export const CELL_BOX: { dots: { w: number; h: number }; panel: { w: number; h: number } };
+/** A Dots or Panel fixture with its box's size (the shape's own when it has none); null for any other shape. */
+export function cellBoxOf<F extends ViewFixture>(f: F): (F & { w: number; h: number }) | null;
 
 export interface Pool { spots: (Point & { segment: number })[]; r: number; squash: number; alpha: number }
 export function poolOf(f: ViewFixture, hangs: string, view?: 'above'): Pool;
@@ -32,6 +38,8 @@ export interface FrontPlacement {
   left: number; top: number; width: number; height: number; length: number;
   segments: (Point & { segment: number })[];
   leds: (Point & { segment: number })[];
+  /** Dots and Panel: each lamp or block (its middle and size), by segment. */
+  cells?: { x: number; y: number; w: number; h: number; segment: number }[];
   beamFrom?: number;
   beamTo?: number;
   pole?: { from: number; to: number };

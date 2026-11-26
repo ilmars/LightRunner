@@ -7,7 +7,7 @@
 //     height, and radii as fractions of the plan's width (so a pool is round whatever the plan's proportions);
 //   - from the audience, in pixels of the box it is asked for, with a unit `s` that grows with the box.
 
-import { BEAM_HALF_SPREAD, PLAN_ASPECT, barAxis, barEnds, beamCone } from './stage.js';
+import { BEAM_HALF_SPREAD, PLAN_ASPECT, barAxis, barEnds, beamCone, cellsOf, planCells } from './stage.js';
 
 const rad = (deg) => (deg * Math.PI) / 180;
 
@@ -18,6 +18,19 @@ function shapeOf(f) {
 
 /** The segments a fixture has (at least one). */
 const segmentsOf = (f) => Math.max(1, Math.floor(Number(f.segments) || 1));
+
+/** The box a Dots or Panel has when it was stored without a size (only hand-edited or imported data): a new one's. */
+export const CELL_BOX = { dots: { w: 0.06, h: 0.14 }, panel: { w: 0.12, h: 0.12 } };
+
+/**
+ * A Dots or Panel fixture with its box's size (w and h, fractions of the plan), the shape's own size standing in for
+ * a missing one; null for any other shape.
+ */
+export function cellBoxOf(f) {
+  const own = CELL_BOX[shapeOf(f)];
+  if (!own) return null;
+  return { ...f, w: f.w > 0 ? f.w : own.w, h: f.h > 0 ? f.h : own.h };
+}
 
 // ---- LEDs ----
 
@@ -132,6 +145,12 @@ export function poolOf(f, hangs, view = 'above') {
   const dx = hangs === 'side' && f.x < 0.5 ? -p.dx : p.dx;
   const dy = p.dy * PLAN_ASPECT;
   const move = (pt, segment) => ({ x: pt.x + dx, y: pt.y + dy, segment });
+  const boxed = cellBoxOf(f);
+  if (boxed) {
+    // A pool from each lamp or block, where the layout puts it.
+    const spots = planCells(boxed, segmentsOf(f)).cells.map((c) => move(c, c.segment));
+    return { spots, r: p.r, squash: POOL_SQUASH, alpha: p.alpha };
+  }
   if (shape === 'bar') {
     const [a, b] = barEnds(f);
     const n = segmentsOf(f), length = barAxis(f).length;
@@ -165,6 +184,8 @@ function lengthOf(f, w) {
   const shape = shapeOf(f);
   if (shape === 'bar') return barAxis(f).length * w;
   if (shape === 'outline') return (f.w ?? 0) * w;
+  const boxed = cellBoxOf(f);
+  if (boxed) return boxed.w * w;
   return 0;
 }
 
@@ -174,12 +195,32 @@ function lengthOf(f, w) {
  * stands upright), its `leds` (x, y and segment of each, in the housing), the `segments` (the middle of each, for
  * the beam or wash under it), `beamFrom` (a truss light's beam starts there), `beamTo` (a beam's x where it lands:
  * under the end of its cone on the plan, so one aimed sideways leans) and `pole` (a stand's pole), where they apply. Nothing is clamped to the box: whoever draws clips it.
+ *
+ * Dots and Panel are a face the box's width across, keeping the box's shape as on the Patch plan, with `cells` (each
+ * lamp or block, from cellsOf, in pixels) and a segment under each cell, at the face's bottom.
  */
 export function frontPlacement(f, hangs, w, h) {
   const { trussY, wallTop, floorY, s } = frontScene(w, h);
   const x = f.x * w;
   const own = lengthOf(f, w);
   const place = { hangs, x, vertical: false, left: 0, top: 0, width: 0, height: 0, length: 0 };
+  const boxed = cellBoxOf(f);
+  if (boxed) {
+    const width = own, height = width / ((boxed.w * PLAN_ASPECT) / boxed.h);
+    let top;
+    if (hangs === 'truss') top = trussY + 6 * s;
+    else if (hangs === 'stand') {
+      place.pole = { from: h - 4 * s, to: h - 26 * s };
+      top = place.pole.to - height;
+    } else top = floorY - height; // wall, riser and side: standing on the floor line
+    Object.assign(place, { length: width, width, height, top, left: x - width / 2 });
+    if (hangs === 'truss') place.beamFrom = top + height;
+    const n = segmentsOf(f);
+    place.cells = cellsOf(boxed, n, { left: place.left, top, width, height }).cells;
+    place.segments = place.cells.map((c) => ({ x: c.x, y: top + height, segment: c.segment }));
+    place.leds = place.cells.map((c) => ({ x: c.x, y: c.y, segment: c.segment }));
+    return place;
+  }
   let along; // the line the segments and LEDs lie on: from one end to the other
   if (hangs === 'side') {
     const length = floorY - wallTop - 20 * s;
