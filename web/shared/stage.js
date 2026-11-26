@@ -79,3 +79,91 @@ export function outlineCells(box, count, reversed = false) {
     return [pointAt(from), ...cornerAt.filter((c) => c > from && c < to).map(pointAt), pointAt(to)];
   });
 }
+
+/** The ways a Dots shape can lay out its lamps. */
+export const DOT_LAYOUTS = ['row', 'grid', 'ring', 'flower'];
+
+/** Whether Flower can draw this many lamps as a flower: a middle lamp with one ring (7) or two rings (19) round it. */
+export function flowerFits(count) {
+  return count === 7 || count === 19;
+}
+
+/**
+ * How many columns a grid of `count` cells has. `perRow` decides when given (kept between 1 and `count`). Otherwise
+ * the columns whose cells come out nearest square in a box `aspect` times wider than high, without many empty
+ * places in the last row; a tie goes to more columns.
+ */
+export function gridColumns(count, aspect, perRow = null) {
+  const n = Math.max(1, count);
+  if (perRow != null) return Math.min(n, Math.max(1, Math.floor(perRow)));
+  let best = 1, bestScore = Infinity;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols), empty = rows * cols - n;
+    const score = Math.abs(Math.log((aspect / cols) / (1 / rows))) + (0.5 * empty) / cols;
+    if (score <= bestScore + 1e-12) { best = cols; bestScore = score; }
+  }
+  return best;
+}
+
+/**
+ * Where each lamp (Dots) or block (Panel) of a fixture sits in `box` (left, top, width and height, in units that are
+ * the same across and down on screen). Each cell's x and y is its middle; a lamp's w and h are its diameter.
+ * Cells are listed by segment: index k is segment k.
+ */
+export function cellsOf(f, count, box) {
+  const n = Math.max(1, count);
+  const { left, top, width, height } = box;
+  const midX = left + width / 2, midY = top + height / 2;
+  const panel = f.shape === 'panel';
+  const layout = panel ? 'grid' : DOT_LAYOUTS.includes(f.layout) ? f.layout : 'row';
+  const mirror = (x) => (f.reversed ? 2 * midX - x : x);
+  const small = Math.min(width, height);
+  const dot = (x, y, d) => ({ x: mirror(x), y, w: d, h: d });
+  let cells;
+
+  if (layout === 'ring' || (layout === 'flower' && !flowerFits(n))) {
+    if (n === 1) {
+      cells = [dot(midX, midY, 0.75 * small)];
+    } else {
+      // Lamps are 3/4 of the way between neighbours; the outermost edge of the lamps touches the box.
+      const sin = Math.sin(Math.PI / n);
+      const radius = small / 2 / (1 + 0.75 * sin);
+      const d = 1.5 * radius * sin;
+      cells = Array.from({ length: n }, (_, k) => {
+        const a = rad(-90 + (360 * k) / n);
+        return dot(midX + radius * Math.cos(a), midY + radius * Math.sin(a), d);
+      });
+    }
+  } else if (layout === 'flower') {
+    const pitch = small / 2 / ((n === 19 ? 2 : 1) + 0.375);
+    const at = (dist, deg) => dot(midX + dist * pitch * Math.cos(rad(deg)), midY + dist * pitch * Math.sin(rad(deg)), 0.75 * pitch);
+    cells = [at(0, 0)];
+    for (let k = 0; k < 6; k++) cells.push(at(1, -90 + 60 * k));
+    if (n === 19) for (let k = 0; k < 6; k++) cells.push(at(2, -90 + 60 * k), at(Math.sqrt(3), -60 + 60 * k));
+  } else {
+    const cols = layout === 'row' ? n : gridColumns(n, width / Math.max(height, 1e-9), f.perRow);
+    const rows = Math.ceil(n / cols);
+    const cw = width / cols, ch = height / rows;
+    const pitch = Math.min(cw, ch);
+    // The lamps are centred in the box; a panel's blocks fill it.
+    const gridLeft = midX - (cols * pitch) / 2, gridTop = midY - (rows * pitch) / 2;
+    cells = Array.from({ length: n }, (_, k) => {
+      const row = Math.floor(k / cols);
+      let col = k % cols;
+      if (f.snake && row % 2 === 1) col = cols - 1 - col;
+      if (panel) return { x: mirror(left + (col + 0.5) * cw), y: top + (row + 0.5) * ch, w: cw, h: ch };
+      return dot(gridLeft + (col + 0.5) * pitch, gridTop + (row + 0.5) * pitch, 0.75 * pitch);
+    });
+  }
+  return { kind: panel ? 'panel' : 'dots', cells: cells.map((c, segment) => ({ ...c, segment })) };
+}
+
+/** The same as `cellsOf`, in fractions of the plan, for a fixture with x, y, w and h (its box's middle and size). */
+export function planCells(f, count) {
+  const w = (f.w ?? 0) * PLAN_ASPECT, h = f.h ?? 0;
+  const out = cellsOf(f, count, { left: f.x * PLAN_ASPECT - w / 2, top: f.y - h / 2, width: w, height: h });
+  return {
+    kind: out.kind,
+    cells: out.cells.map((c) => ({ x: c.x / PLAN_ASPECT, y: c.y, w: c.w / PLAN_ASPECT, h: c.h, segment: c.segment })),
+  };
+}
