@@ -132,7 +132,9 @@ const footprint = (f) => profileById.get(f.profile)?.channels ?? 1;
 /** Segments in a fixture type: the most times any colour repeats (a bar of 8 pixels has 8). Same rule as the engine. */
 function segmentsOf(f) {
   const channels = (show.profiles.find((p) => p.id === f.profile) ?? profileById.get(f.profile))?.channels;
-  return Array.isArray(channels) ? segmentsOfChannels(channels) : 1; // a built-in summary has only a channel count: one segment
+  if (Array.isArray(channels)) return segmentsOfChannels(channels);
+  // A built-in type's summary has only a channel count, with the server's segment count beside it.
+  return Math.max(1, profileById.get(f.profile)?.segments ?? 1);
 }
 /** The same rule on a channel list. */
 function segmentsOfChannels(channels) {
@@ -1492,12 +1494,9 @@ const planParts = new Map();
 /** The shapes that are a box on the plan (a width and a height), with the corner handle. */
 const BOXED = new Set(['outline', 'dots', 'panel']);
 
-/** How many segments a fixture's type has: the lamps of a Dots, the blocks of a Panel. */
-const cellCount = (f) => Math.max(1, profileById.get(f.profile)?.segments ?? segmentsOf(f));
-
 /** A Dots fixture's lamps or a Panel's blocks, inside `box` (its mark, the size of its box), in percent of the box. */
 function drawCells(f, box) {
-  const { kind, cells } = planCells(f, cellCount(f));
+  const { kind, cells } = planCells(f, segmentsOf(f));
   const w = f.w || 1, h = f.h || 1, left = f.x - w / 2, top = f.y - h / 2;
   box.replaceChildren(...cells.map((c) => {
     const cell = el('span', kind === 'panel' ? 'plan-block' : 'plan-lamp');
@@ -1717,7 +1716,7 @@ function renderPlanTools() {
   $('planAngle').textContent = angles.size === 1 ? `${[...angles][0]}°` : '';
   renderCellsTools(chosen, shape);
   const together = shape === 'bar' || shape === 'beam' || BOXED.has(shape) ? 'Drag a handle on any of them to change them all the same way.' : '';
-  const noFlower = chosen.some((f) => shapeOf(f, inSmokeGroup(f)) === 'dots' && f.layout === 'flower' && !flowerFits(cellCount(f)));
+  const noFlower = chosen.some((f) => shapeOf(f, inSmokeGroup(f)) === 'dots' && f.layout === 'flower' && !flowerFits(segmentsOf(f)));
   $('planToolsHint').textContent = noFlower ? FLOWER_WARNING : chosen.length === 1 ? SHAPE_HINTS[shape] : together;
   renderHangs(chosen);
   for (const b of $('planSpace').children) {
