@@ -2057,6 +2057,213 @@ $('tapBtn').addEventListener('click', () => {
   send({ type: 'tempo', bpm: Math.max(40, Math.min(240, bpm)) });
 });
 
+// ---- Arrange: this device's panels on a 12 × 8 grid (landscape only), kept on the server for the device ----
+// Two layouts, Full and Simple; each is the built-in one until it is changed. The stage always shows (it carries your
+// changes and Save, and the song list and faders open over it); Who, Pads and Colour can be hidden. Panels never
+// cover each other: a move or resize stops at the last place that fits.
+
+const COLS = 12, ROWS = 8;
+const PANELS = {
+  stage: { name: 'Stage', sub: 'the stage, your changes and Save', min: [6, 4], hide: false },
+  who: { name: 'Who', sub: 'the groups, and Faders', min: [3, 1], hide: true },
+  pads: { name: 'Pads', sub: 'looks, colours and effects', min: [3, 3], hide: true },
+  colour: { name: 'Colour', sub: 'the colour square', min: [3, 2], hide: true },
+};
+const BUILT_IN = {
+  full: { stage: { x: 0, y: 0, w: 8, h: 7 }, who: { x: 0, y: 7, w: 8, h: 1 }, pads: { x: 8, y: 0, w: 4, h: 5 }, colour: { x: 8, y: 5, w: 4, h: 3 } },
+  simple: { stage: { x: 0, y: 0, w: 8, h: 7 }, who: { x: 0, y: 7, w: 8, h: 1 }, pads: { x: 8, y: 0, w: 4, h: 8 }, colour: null },
+};
+const wide = matchMedia('(orientation: landscape) and (min-width: 900px)');
+const arr = { layout: { use: 'full', full: null, simple: null }, on: false };
+const panelEl = (k) => document.querySelector(`[data-panel="${k}"]`);
+/** The arrangement on screen: this device's, else the built-in one. */
+const arrangement = () => arr.layout[arr.layout.use] ?? BUILT_IN[arr.layout.use];
+/** The arrangement to change: this device's own copy (made from the built-in one on the first change). */
+function ownArrangement() {
+  const use = arr.layout.use;
+  if (!arr.layout[use]) arr.layout[use] = JSON.parse(JSON.stringify(BUILT_IN[use]));
+  return arr.layout[use];
+}
+
+/** Whether panel `k` can go at `p` in arrangement `a`: on the page, at least its smallest size, covering nothing. */
+function fits(a, k, p) {
+  const [mw, mh] = PANELS[k].min;
+  if (p.x < 0 || p.y < 0 || p.x + p.w > COLS || p.y + p.h > ROWS || p.w < mw || p.h < mh) return false;
+  return Object.entries(a).every(([j, q]) => j === k || !q || p.x >= q.x + q.w || q.x >= p.x + p.w || p.y >= q.y + q.h || q.y >= p.y + p.h);
+}
+
+function placePanels() {
+  const on = wide.matches;
+  document.body.classList.toggle('placed', on);
+  const a = arrangement();
+  for (const k of Object.keys(PANELS)) {
+    const el = panelEl(k), p = a[k];
+    el.classList.toggle('off', on && !p);
+    el.style.gridColumn = on && p ? `${p.x + 1} / span ${p.w}` : '';
+    el.style.gridRow = on && p ? `${p.y + 2} / span ${p.h}` : '';
+  }
+  if (!on && arr.on) arrange(false);
+  renderArrange();
+}
+wide.addEventListener('change', placePanels);
+
+let panelsSave = 0;
+function savePanels() {
+  clearTimeout(panelsSave);
+  panelsSave = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/panels', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(arr.layout) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? res.statusText);
+    } catch (err) {
+      toast(`The layout wasn't kept: ${err.message}`);
+    }
+  }, 300);
+}
+
+async function loadPanels() {
+  try {
+    const res = await fetch('/api/panels');
+    if (res.ok) arr.layout = await res.json();
+  } catch {
+    // Not reached: the built-in layout, as before.
+  }
+  placePanels();
+}
+
+function arrange(on) {
+  arr.on = on && wide.matches;
+  document.body.classList.toggle('arranging', arr.on);
+  $('arrBar').hidden = !arr.on;
+  $('arrTray').hidden = !arr.on;
+  if (arr.on) {
+    openSongs(false);
+    openFaders(false);
+    if (lk.open) openLookSheet(false);
+    closeMenu();
+  }
+  for (const k of Object.keys(PANELS)) {
+    const el = panelEl(k);
+    el.querySelector(':scope > .arr-cover')?.remove();
+    if (!arr.on) continue;
+    const c = document.createElement('div');
+    c.className = 'arr-cover';
+    c.dataset.cover = k;
+    c.innerHTML = `<span class="title">${esc(PANELS[k].name)}</span><span class="sub">${esc(PANELS[k].sub)}</span>` +
+      (PANELS[k].hide ? '<button class="btn arr-hide" type="button" data-hide="1">Hide</button>' : '') +
+      `<span class="arr-size" data-size="1" aria-label="Drag to resize ${esc(PANELS[k].name)}"></span>`;
+    el.append(c);
+  }
+  renderArrange();
+}
+
+function renderArrange() {
+  if (!arr.on) return;
+  for (const b of $('arrUse').querySelectorAll('button')) {
+    const on = b.dataset.use === arr.layout.use;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+  }
+  $('arrReset').disabled = !arr.layout[arr.layout.use];
+  const a = arrangement();
+  const hidden = Object.keys(PANELS).filter((k) => !a[k]);
+  setHtml($('arrHidden'), hidden.length
+    ? hidden.map((k) => `<button class="btn" type="button" data-show="${k}">${esc(PANELS[k].name)}</button>`).join('')
+    : '<span class="sub">none</span>');
+}
+
+/** Puts a hidden panel back: where the built-in layout has it if that is free, else the first free spot of its smallest size. */
+function showPanel(k) {
+  const a = ownArrangement();
+  const want = BUILT_IN.full[k];
+  let place = want && fits(a, k, want) ? want : null;
+  const [w, h] = PANELS[k].min;
+  for (let y = 0; !place && y + h <= ROWS; y++) {
+    for (let x = 0; !place && x + w <= COLS; x++) if (fits(a, k, { x, y, w, h })) place = { x, y, w, h };
+  }
+  if (!place) return toast('No room: make a panel smaller first.');
+  a[k] = { ...place };
+  placePanels();
+  savePanels();
+}
+
+/** The grid's cell pitch on screen, from the bars around it. */
+function gridPitch() {
+  const top = document.querySelector('.top').getBoundingClientRect();
+  const bottom = document.querySelector('.bottom').getBoundingClientRect();
+  const gap = parseFloat(getComputedStyle(document.querySelector('.page')).rowGap) || 10;
+  const height = bottom.top - top.bottom - 2 * gap;
+  return { col: (top.width + gap) / COLS, row: (height + gap) / ROWS };
+}
+
+// Dragging a cover moves its panel; dragging its corner resizes it. Both snap to the grid and stop where they'd cover
+// another panel or leave the page.
+let drag = null;
+document.addEventListener('pointerdown', (ev) => {
+  const cover = arr.on && ev.target.closest('.arr-cover');
+  if (!cover || ev.target.closest('[data-hide]')) return;
+  ev.preventDefault();
+  const k = cover.dataset.cover;
+  const a = ownArrangement();
+  drag = { k, cover, size: !!ev.target.closest('[data-size]'), x0: ev.clientX, y0: ev.clientY, from: { ...a[k] }, pitch: gridPitch(), moved: false };
+  cover.setPointerCapture(ev.pointerId);
+  cover.classList.add('moving');
+});
+document.addEventListener('pointermove', (ev) => {
+  if (!drag) return;
+  const dx = Math.round((ev.clientX - drag.x0) / drag.pitch.col);
+  const dy = Math.round((ev.clientY - drag.y0) / drag.pitch.row);
+  const f = drag.from;
+  const [mw, mh] = PANELS[drag.k].min;
+  const p = drag.size
+    ? { x: f.x, y: f.y, w: Math.min(COLS - f.x, Math.max(mw, f.w + dx)), h: Math.min(ROWS - f.y, Math.max(mh, f.h + dy)) }
+    : { x: Math.min(COLS - f.w, Math.max(0, f.x + dx)), y: Math.min(ROWS - f.h, Math.max(0, f.y + dy)), w: f.w, h: f.h };
+  const a = ownArrangement();
+  const now = a[drag.k];
+  if (now.x === p.x && now.y === p.y && now.w === p.w && now.h === p.h) return;
+  if (!fits(a, drag.k, p)) return;
+  a[drag.k] = p;
+  drag.moved = true;
+  placePanels();
+});
+const endDrag = () => {
+  if (!drag) return;
+  drag.cover.classList.remove('moving');
+  if (drag.moved) savePanels();
+  drag = null;
+};
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+document.addEventListener('click', (ev) => {
+  if (!arr.on) return;
+  const hide = ev.target.closest('.arr-cover [data-hide]');
+  if (hide) {
+    ownArrangement()[hide.closest('.arr-cover').dataset.cover] = null;
+    placePanels();
+    savePanels();
+  }
+});
+$('arrHidden').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-show]');
+  if (b) showPanel(b.dataset.show);
+});
+$('arrUse').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-use]');
+  if (!b || b.dataset.use === arr.layout.use) return;
+  arr.layout.use = b.dataset.use;
+  placePanels();
+  savePanels();
+});
+$('arrReset').addEventListener('click', () => {
+  arr.layout[arr.layout.use] = null;
+  placePanels();
+  savePanels();
+  toast(`${arr.layout.use === 'full' ? 'Full' : 'Simple'} is back as it came.`);
+});
+$('arrangeBtn').addEventListener('click', () => arrange(true));
+$('arrDone').addEventListener('click', () => arrange(false));
+loadPanels();
+
 // ---- The stage, as the audience sees it (light beams from each fixture); the draft while preparing ----
 
 const NO_VISUAL = new Uint8Array(0);

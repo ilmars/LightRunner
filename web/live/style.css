@@ -495,6 +495,11 @@ body.prepare .steps .btn.here small { color: var(--st-violet); }
   .colour-panel { flex: 1; height: auto; min-width: 0; }
   .colour-head { flex-wrap: wrap; }
   .now-name { font-size: 16px; }
+  /* The top bar is 270 px narrower upright: tighter gaps and page tabs, so the problem pill still fits. */
+  .top { gap: 5px; padding-left: 12px; }
+  .top .ds-pagetabs { width: auto; }
+  .top .ds-pagetabs > a { width: 34px; }
+  .top .btn.stack { padding: 0 8px; }
 }
 
 /* A phone: no stage picture (the stage is in the room). The top bar keeps what's on stage, Master and Live / Prepare;
@@ -707,4 +712,65 @@ body.prepare .steps .btn.here small { color: var(--st-violet); }
 @media (max-width: 599px) {
   .tl-text { display: none; }
   .problem-pill { font-size: 12px; }
+}
+
+/* ---- Panels placed on a 12 × 8 grid (landscape): from this device's layout, changed with Arrange ---- */
+.arrange-btn { color: var(--st-muted); }
+body.placed .page {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: 64px repeat(8, minmax(0, 1fr)) 100px;
+}
+body.placed .left, body.placed .right { display: contents; }
+body.placed .panel[data-panel] { height: auto; flex: none; min-width: 0; }
+body.placed .panel.off { display: none; }
+@media (orientation: portrait), (max-width: 899px) { .arrange-btn { display: none; } }
+
+/* Arranging: the top bar says so (a dim orange edge), the bottom bar holds the hidden panels; every panel gets a cover
+   to drag it by, Hide, and a corner to resize it. Nothing under the covers can be tapped. */
+.arr-bar, .arr-tray { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.arr-bar[hidden], .arr-tray[hidden] { display: none; }
+.arr-how { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.arr-done { height: 44px; width: auto; padding: 0 24px; align-items: center; font-weight: 600; }
+.arr-tray { padding: 0 6px; }
+.arr-tray .now { width: 150px; flex: none; }
+.arr-hidden { display: flex; gap: 8px; }
+.arr-hidden .btn { height: 48px; }
+.arr-note { width: 200px; text-align: right; }
+body.arranging .top { box-shadow: inset 0 0 0 1px var(--st-go-edge); }
+body.arranging .top > :not(.arr-bar), body.arranging .bottom > :not(.arr-tray) { display: none !important; }
+.arr-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  border-radius: var(--st-r-panel);
+  background: rgba(21, 23, 29, 0.9);
+  border: 1.5px dashed var(--st-edge-hi);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+.arr-cover.moving { border-color: var(--st-go-edge); border-style: solid; background: rgba(21, 23, 29, 0.8); cursor: grabbing; }
+.arr-cover .arr-hide { position: absolute; right: 10px; top: 10px; height: 36px; min-height: 36px; padding: 0 12px; font-size: 13px; }
+.arr-cover .arr-size {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.arr-cover .arr-size::after {
+  content: '';
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 14px;
+  height: 14px;
+  border-right: 2px solid var(--st-muted);
+  border-bottom: 2px solid var(--st-muted);
+  border-radius: 0 0 6px 0;
 }

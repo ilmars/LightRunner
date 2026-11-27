@@ -25,6 +25,7 @@ import { Sessions, clearedCookie, hashPin, isValidPin, sessionCookie, sessionTok
 import { BLIND_OFF, BLIND_PROBLEM, BlindSession, MAX_DRAFTS, TOO_MANY_DRAFTS } from './blind.ts';
 import { discoverArtNet } from './discovery.ts';
 import { NodeWatch } from './nodewatch.ts';
+import { Panels, deviceCookie, deviceId, newDeviceId } from './panels.ts';
 import { OflClient } from './ofl.ts';
 import { listenOsc, type OscServer } from './osc.ts';
 import { MidiDriver, type ApcStatus } from './controllers.ts';
@@ -256,6 +257,8 @@ export class App {
   private ready!: Promise<void>;
   /** The programmer's sessions, kept in the data folder so a restart (the Mac's, mid-service) doesn't log the Timeline page out. */
   private readonly sessions: Sessions;
+  /** Each device's panel layout on the Live page (Arrange). */
+  private readonly panels: Panels;
   private outputProblem: string | null = null;
   /** Every node-watch problem is another desk sending (no node missing). */
   private otherDeskOnly = false;
@@ -300,6 +303,7 @@ export class App {
     });
     this.recordings = new Recordings(opts.dataDir, { limit: opts.recordingLimit, total: opts.recordingsTotal, writer: opts.recordingWriter });
     this.sessions = new Sessions({ file: join(opts.dataDir, 'sessions.json'), pin: () => this.show?.settings.pinHash });
+    this.panels = new Panels(join(opts.dataDir, 'panels.json'));
   }
 
   get state(): LiveState | null {
@@ -2709,6 +2713,22 @@ export class App {
         return json(res, 200, this.layout);
       case 'GET /planning/services':
         return json(res, 200, await this.servicesList());
+      case 'GET /panels': {
+        // This device's panels on the Live page. A device seen for the first time gets its cookie here.
+        let id = deviceId(req);
+        if (!id) res.setHeader('set-cookie', deviceCookie((id = newDeviceId())));
+        return json(res, 200, this.panels.get(id));
+      }
+      case 'PUT /panels': {
+        let id = deviceId(req);
+        if (!id) res.setHeader('set-cookie', deviceCookie((id = newDeviceId())));
+        try {
+          return json(res, 200, this.panels.set(id, await readJson(req)));
+        } catch (err) {
+          if (err instanceof ZodError) throw new HttpError(400, err.issues[0]?.message ?? 'That layout does not fit the page.');
+          throw err;
+        }
+      }
       case 'GET /looks/:/visual': {
         // From this.show, so it always shows the latest edit.
         if (!this.show.looks.some((l) => l.id === parts[1])) throw new HttpError(404, `unknown look: ${parts[1]}`);
