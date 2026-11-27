@@ -1,8 +1,8 @@
 // The new operator page (25 Nov 2026 design; docs/user-stories.md and the 25 Nov entries in docs/DECISIONS.md).
 // Built so far: the layout (the stage as the audience sees it, your changes, who the pads work on, the pads, the colour
-// square, the song's steps with Next and Blackout), Prepare, the faders with Master, the song list, and how long a
-// change lasts (stay, pin, a few beats) with a running effect's speed, Pin, Freeze and Stop. Favourite effects (from
-// the Effects tab) and each song's own colour square come in later steps.
+// square, the song's steps with Next and Blackout), Prepare, the faders with Master and single lights, the song list
+// with Edit list and Load service, saving (to the step, a song's part, or a new look), a running effect's speed, Pin,
+// Freeze and Stop, favourite effects, each song's colour square, the problem pill and a running timeline.
 // The server is the single source of truth: every tap becomes a Command and the page only shows the state it gets back.
 //
 // Prepare works on this tablet's own draft of the stage (the server's blindStart, draft, blindGo and blindEnd): a short
@@ -34,10 +34,10 @@ const lastsNow = () => ({});
 
 /**
  * Prepare. `state` and `visual` are the draft's (null until the server sends them). `session` counts the times it went on
- * or off, so a hold that started in one never lands in the other. `startRef`, `goRef` and `saveRef` match the server's
- * answers to the start, Go and Save.
+ * or off, so a hold that started in one never lands in the other. `startRef` and `goRef` match the server's answers
+ * to the start and Go.
  */
-const prep = { on: false, locked: false, session: 0, state: null, visual: null, startRef: null, starting: false, goRef: null, saveRef: null, saveName: '' };
+const prep = { on: false, locked: false, session: 0, state: null, visual: null, startRef: null, starting: false, goRef: null };
 /** The server's answer to a draft command when it has no draft for this tablet. */
 const PREPARE_OFF = 'Prepare is off.';
 /** The stage the page works on: the draft while Prepare is on, else the live stage. */
@@ -98,6 +98,12 @@ function setConnected(on) {
   $('banner').hidden = on;
   // The server drops a tablet's draft when the connection goes.
   if (!on && prep.on) setPrepare(false, false);
+  if (!on) {
+    // Answers that can no longer come: let the buttons be tapped again.
+    waits.clear();
+    loadSvc.ref = null;
+    renderSongs();
+  }
 }
 
 /** Sends a command; returns its ref (to match the server's answer), or null when not connected. */
@@ -135,12 +141,22 @@ function result(msg) {
       // On an error the draft stays, to try again.
       if (!msg.error) setPrepare(false, false);
     }
-    if (msg.ref === prep.saveRef) {
-      prep.saveRef = null;
-      if (!msg.error) toast(`Saved to ${prep.saveName}`);
-    }
+  }
+  const w = msg.ref !== null ? waits.get(msg.ref) : undefined;
+  if (w) {
+    waits.delete(msg.ref);
+    // true: the waiting part has shown the problem itself.
+    if (w(msg) === true) return;
   }
   if (msg.error) toast(msg.error);
+}
+
+/** Answers waited for, by ref: what to do with the server's answer (return true when it shows the problem itself). */
+const waits = new Map();
+/** Waits for the answer to the command sent as `r` (nothing when it wasn't sent); returns `r`. */
+function waitFor(r, fn) {
+  if (r !== null) waits.set(r, fn);
+  return r;
 }
 
 let toastTimer = 0;
@@ -290,6 +306,9 @@ function render() {
   renderBottom();
   renderFaders();
   renderSongs();
+  renderLookSheet();
+  renderProblem();
+  renderTimeline();
 }
 
 function renderTop() {
@@ -340,11 +359,20 @@ function renderChanges() {
   setHtml($('changes'), chips.join(''));
   $('noChanges').hidden = chips.length > 0;
   $('noChanges').textContent = prep.on ? 'None. The step is as it was saved.' : 'None. The stage is as the cue was saved.';
-  // Save: only in Prepare, with a step to save to.
-  const item = prep.on && prep.state && prep.state.look !== 'blackout' ? songOf(prep.state).item : null;
-  $('saveBtn').hidden = !item;
-  if (item) $('saveText').textContent = `Save to ${stepName(prep.state)}`;
+  // Save: with a step to save to, when the stage was changed (in Prepare, always: the draft goes to the step).
+  const ready = !prep.on || !!prep.state;
+  const item = ready && s.look !== 'blackout' ? songOf(s).item : null;
+  const part = item ? partOn(s, item) : null;
+  const changed = part ? part.changed : !!s.lookChanged;
+  $('saveBtn').hidden = !item || (!prep.on && !changed);
+  $('saveSong').hidden = !item || !part?.changed;
+  for (const id of ['saveBtn', 'saveSong']) $(id).classList.toggle('live', !prep.on);
+  if (item) $('saveText').textContent = `Save to ${stepName(s)}`;
+  $('backAll').hidden = !item || !changed;
 }
+
+/** The part of song `item` on stage `s` (with `changed`), or null. */
+const partOn = (s, item) => (s?.section && s.section.song === item.id ? s.section : null);
 $('changes').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-back]');
   if (b) sendStage({ type: 'groupPreset', group: b.dataset.back, preset: b.dataset.preset });
@@ -434,6 +462,8 @@ function renderPads() {
   if (padsAll) pads.push('<button type="button" class="pad more" data-more="0"><i>Back to</i><b>Favourites</b></button>');
   else if (more) pads.push(`<button type="button" class="pad more" data-more="1"><i>${lib.filter((e) => !e.favourite).length + own.length} more</i><b>More…</b></button>`);
   $('pads').classList.toggle('all', padsAll);
+  // A new look on the pads from the stage as it is (the draft in Prepare).
+  pads.push(`<button type="button" class="pad more" data-newlook="1"><i>New</i><b>＋ Look</b></button>`);
   // Hold: Flash, full white while held, always on the real stage.
   const down = targets().length > 0 && targets().every((g) => state.flashing?.includes(g));
   pads.push(`<button type="button" class="pad hold${down ? ' down' : ''}" data-flash="1"><span class="fill" style="background:#ffffff"></span><i>Hold · live</i><b>Flash</b></button>`);
@@ -445,6 +475,7 @@ $('pads').addEventListener('click', (ev) => {
   if (b.dataset.look) sendStage({ type: 'quickLook', id: b.dataset.look, ...(who === 'all' ? {} : { only: [who] }) });
   else if (b.dataset.preset) sendStage({ type: 'groupPreset', group: who, preset: b.dataset.preset, ...lastsNow() });
   else if (b.dataset.lib) runLibraryEffect(b.dataset.lib);
+  else if (b.dataset.newlook) openLookSheet(true);
   else if (b.dataset.more) {
     padsAll = b.dataset.more === '1';
     render();
@@ -593,14 +624,38 @@ const roundK = (k) => Math.round(k / 50) * 50;
 
 /** The picked white-only group's colour temperature now (on the stage the page works on), or null. */
 function kelvinNow() {
+  if (lightsMode()) {
+    const c = pickedColour();
+    return c ? kelvinOfHex(c) : null;
+  }
   const st = shown()?.groups?.[who];
   if (!st) return null;
   const colour = st.live?.colour ?? presetOf(who, st.preset)?.colour ?? null;
   return colour ? kelvinOfHex(colour) : null;
 }
 
-/** A white-only group is picked: the square is a warm-to-cool strip. */
-const whiteMode = () => who !== 'all' && !!groupById(who)?.whiteOnly;
+/** The group the square works for: the picked lights' group, else the picked group (undefined with All). */
+const stripGroup = () => groupById(lightsMode() ? faders.group : who);
+/** A white-only group (or lights of one) is picked: the square is a warm-to-cool strip. */
+const whiteMode = () => (lightsMode() || who !== 'all') && !!stripGroup()?.whiteOnly;
+/** Who a tap on the square colours, in words: "P1, P2", or the pads' "all lights" / group. */
+function squareWho() {
+  if (!lightsMode()) return whoName();
+  const names = [...picked].map((id) => fixtureById(id)?.name ?? id);
+  // "B6 SonicPulse LED Bar 10" is "B6" here, when the first words tell the lights apart.
+  const short = names.map((n) => n.split(' ')[0]);
+  const shown = new Set(short).size === short.length ? short : names;
+  return shown.length > 3 ? `${shown.length} lights` : shown.join(', ');
+}
+/** The colour a picked single light shows now: its hold, else its group's plain colour; or null. */
+function pickedColour() {
+  const first = [...picked][0];
+  const h = first ? heldOf(first) : null;
+  if (h) return h.colour;
+  const st = shown()?.groups?.[faders.group];
+  if (!st || st.effect) return null;
+  return st.live?.colour ?? presetOf(faders.group, st.preset)?.colour ?? null;
+}
 /** The groups a square tap colours: white-only groups are left out (they have their own strip). */
 const colourTargets = () => (whiteMode() ? [who] : targets().filter((g) => !groupById(g)?.whiteOnly));
 
@@ -627,7 +682,7 @@ function corners() {
 
 /** Four corners made from the picked group's first colours (with All, the first colour group's). */
 function groupCorners() {
-  const from = who === 'all' ? lightGroups().find((g) => !g.whiteOnly) : groupById(who);
+  const from = lightsMode() ? stripGroup() : who === 'all' ? lightGroups().find((g) => !g.whiteOnly) : groupById(who);
   if (!from || from.whiteOnly) return [];
   const cols = from.presets.filter((p) => !p.effect && p.colour && p.canRecolour).slice(0, 4);
   while (cols.length && cols.length < 4) cols.push(cols[cols.length - 1]);
@@ -682,9 +737,9 @@ function renderSquare() {
     // A white-only group has the strip, not corners.
     if (sqEdit.on) endSquareEdit();
     sq.disabled = false;
-    const range = kelvinRangeOf(groupById(who));
+    const range = kelvinRangeOf(stripGroup());
     const now = kelvinNow();
-    $('squareFor').textContent = now !== null ? `warm to cool · now ${roundK(now)} K` : `warm to cool, tap for ${whoName()}`;
+    $('squareFor').textContent = now !== null ? `warm to cool · now ${roundK(now)} K` : `warm to cool, tap for ${squareWho()}`;
     // Evenly in kelvin, in the colours the lights make; dimmed, so the strip never lights the operator's face.
     const stops = [0, 0.2, 0.4, 0.6, 0.8, 1].map((u) => whiteOfKelvin(range.min + u * (range.max - range.min)));
     const bg = `${DIM},linear-gradient(90deg,${stops.join(',')})`;
@@ -713,11 +768,11 @@ function renderSquare() {
   const c = corners();
   const editing = sqEdit.on;
   sq.classList.toggle('editing', editing);
-  const ok = c.length === 4 && (editing || colourTargets().length > 0);
+  const ok = c.length === 4 && (editing || lightsMode() || colourTargets().length > 0);
   sq.disabled = !ok;
   const song = squareSong();
   const whose = { song: `${song?.name ?? 'the song'}'s square`, show: "the show's square", groups: "the group's colours" }[cornerSource()] ?? '';
-  $('squareFor').textContent = editing ? 'tap a corner to change it' : ok ? `${whose} · tap for ${whoName()}` : 'no colour lights here';
+  $('squareFor').textContent = editing ? 'tap a corner to change it' : ok ? `${whose} · tap for ${squareWho()}` : 'no colour lights here';
   renderSquareEdit();
   // Drawn from the same mix a tap sends, so every spot shows the colour the lights get there.
   const bg = ok ? `${DIM}, center / 100% 100% no-repeat url(${squareImage(c)})` : '#1a1730';
@@ -741,6 +796,7 @@ function mixLabel(c, u, v) {
 
 /** The picked group's colour now (#rrggbb, on the stage the page works on), or null (All, or no plain colour). */
 function colourNow() {
+  if (lightsMode()) return pickedColour();
   if (who === 'all') return null;
   const st = shown()?.groups?.[who];
   if (!st || st.effect) return null;
@@ -753,7 +809,7 @@ function renderColourIn() {
   const white = whiteMode();
   $('colourUnit').textContent = white ? 'K' : '';
   input.inputMode = white ? 'numeric' : 'text';
-  input.placeholder = white ? `${kelvinRangeOf(groupById(who)).min}` : '#rrggbb';
+  input.placeholder = white ? `${kelvinRangeOf(stripGroup()).min}` : '#rrggbb';
   if (document.activeElement === input) return;
   const now = white ? kelvinNow() : colourNow();
   input.value = now === null ? '' : white ? String(roundK(now)) : now;
@@ -766,7 +822,7 @@ function sendColourIn() {
   const text = input.value.trim();
   let colour;
   if (whiteMode()) {
-    const range = kelvinRangeOf(groupById(who));
+    const range = kelvinRangeOf(stripGroup());
     const k = Number(text.replace(/\s|k$/gi, ''));
     if (!Number.isFinite(k) || k <= 0) return input.parentElement.classList.add('bad');
     // The lights can't go past their own range: a value outside it is taken to the nearest end.
@@ -782,9 +838,8 @@ function sendColourIn() {
     puck = null;
   }
   input.parentElement.classList.remove('bad');
-  const groups = colourTargets();
-  if (!groups.length) return toast('Pick a group that has colour.');
-  for (const g of groups) sendStage({ type: 'groupColour', group: g, colour, ...lastsNow() });
+  if (!lightsMode() && !colourTargets().length) return toast('Pick a group that has colour.');
+  sendColour(colour);
   input.blur();
   renderSquare();
 }
@@ -831,7 +886,7 @@ $('square').addEventListener('click', (ev) => {
   let colour;
   if (whiteMode()) {
     // Warm (left) to cool (right), evenly in kelvin over the group's range.
-    const range = kelvinRangeOf(groupById(who));
+    const range = kelvinRangeOf(stripGroup());
     const k = range.min + u * (range.max - range.min);
     colour = whiteOfKelvin(k);
     puck = { u, v: 0.45, colour, k };
@@ -841,9 +896,18 @@ $('square').addEventListener('click', (ev) => {
     colour = mix(c, u, v);
     puck = { u, v, colour, label: mixLabel(c, u, v) };
   }
-  for (const g of colourTargets()) sendStage({ type: 'groupColour', group: g, colour, ...lastsNow() });
+  sendColour(colour);
   renderSquare();
 });
+
+/** Sends a colour from the square, the strip or the exact value: to the picked single lights (held, live), else to the picked groups. */
+function sendColour(colour) {
+  if (lightsMode()) {
+    send({ type: 'manual', targets: [...picked].map((fixture) => ({ fixture })), colour });
+    return;
+  }
+  for (const g of colourTargets()) sendStage({ type: 'groupColour', group: g, colour, ...lastsNow() });
+}
 
 // ---- Changing the square's corners (✎) ----
 
@@ -1051,7 +1115,6 @@ function setPrepare(on, tell = true) {
   prep.state = null;
   prep.visual = null;
   prep.goRef = null;
-  prep.saveRef = null;
   puck = null;
   document.body.classList.toggle('prepare', on);
   drawStage();
@@ -1106,14 +1169,25 @@ $('goBtn').addEventListener('click', () => {
   render();
 });
 
-// Save: keeps the draft in the step being prepared (into the section's own look while a section is prepared).
+// Save: keeps the stage (in Prepare, the draft) in the step on it. With a part of a song on that was changed, Save keeps
+// the change for that part and Whole song for every part of the song; otherwise the step takes the stage as it is.
 holdButton($('saveBtn'), (session) => {
-  if (!prep.on || prep.session !== session || !prep.state) return;
-  const { item } = songOf(prep.state);
+  const s = shown();
+  if (prep.session !== session || !s || s.look === 'blackout') return;
+  const { item } = songOf(s);
   if (!item) return;
-  prep.saveName = stepName(prep.state);
-  prep.saveRef = send({ type: 'saveItem', id: item.id });
+  const name = stepName(s);
+  const cmd = partOn(s, item)?.changed ? { type: 'saveSection', scope: 'section' } : { type: 'saveItem', id: item.id };
+  waitFor(send(cmd), (msg) => { if (!msg.error) toast(`Saved to ${name}`); });
 });
+holdButton($('saveSong'), (session) => {
+  const s = shown();
+  if (prep.session !== session || !s) return;
+  const { item } = songOf(s);
+  if (!item || !partOn(s, item)?.changed) return;
+  waitFor(send({ type: 'saveSection', scope: 'song' }), (msg) => { if (!msg.error) toast(`Saved to every part of ${item.name}`); });
+});
+$('backAll').addEventListener('click', () => sendStage({ type: 'backToLook' }));
 
 // ---- Faders: Master and one per group; a group's arrow opens a fader per light ----
 // A drag moves the level from where the finger lands, so touching a fader never makes the lights jump. Master always
@@ -1125,9 +1199,19 @@ const faders = { open: false, group: null };
 /** Levels being dragged, by fader key, so the state coming back mid-drag doesn't pull the fader. */
 const dragging = new Map();
 
+/**
+ * Single lights picked in a group's faders, for the colour square: while some are picked (live only), the square, the
+ * warm-to-cool strip and the exact value colour just those lights, held until let go.
+ */
+const picked = new Set();
+const lightsMode = () => faders.open && !!faders.group && picked.size > 0 && !prep.on;
+
 function openFaders(open, group = null) {
+  if (!open || group !== faders.group) picked.clear();
+  if (open && lk.open) openLookSheet(false);
   faders.open = open;
   faders.group = open ? group : null;
+  if (layout && state) renderSquare();
   $('faders').hidden = !open;
   $('fadersBtn').setAttribute('aria-expanded', String(open));
   $('fadersBtn').classList.toggle('on', open);
@@ -1141,6 +1225,8 @@ $('fBack').addEventListener('click', () => openFaders(true));
 document.addEventListener('pointerdown', (ev) => {
   if (!faders.open || !(ev.target instanceof Element)) return;
   if (ev.target.closest('#faders, #fadersBtn, #masterBtn')) return;
+  // Colouring the picked lights from the colour panel keeps them open.
+  if (faders.group && ev.target.closest('.colour-panel')) return;
   openFaders(false);
 }, true);
 
@@ -1179,7 +1265,9 @@ function renderFaders() {
   $('fRelease').hidden = !heldHere.length || prep.on;
   $('fRelease').textContent = `Let go of all · ${heldHere.length}`;
   $('fSub').textContent = g
-    ? (prep.on ? 'Single lights work live only' : 'A light you move leaves its group until you let go')
+    ? (prep.on ? 'Single lights work live only'
+      : picked.size ? `${picked.size} picked · tap a colour; it stays until you let go`
+      : 'Tap a name to pick a light for the colour square')
     : prep.on ? 'Groups change the draft; Master is live' : '';
   // While a finger is on a fader only its fill and number move, so the element under the finger stays.
   if (dragging.size) {
@@ -1200,7 +1288,11 @@ function renderFaders() {
     const open = f.kind === 'group'
       ? `<button type="button" class="btn f-open" data-open="${esc(f.id)}"${f.open && singleLightsOk() ? '' : ' disabled'} title="${singleLightsOk() ? 'Single lights' : 'Single lights are switched off in Settings'}" aria-label="Single lights of ${esc(name)}">Lights ›</button>`
       : '';
-    return `<div class="${cls}" data-key="${esc(f.key)}"><span class="f-name" title="${esc(name)}">${dot}${esc(f.name)}</span>` +
+    // A single light's name picks it for the colour square (live only).
+    const label = f.kind === 'light' && !lightsOff
+      ? `<button type="button" class="f-name f-pick${picked.has(f.id) ? ' on' : ''}" data-pick="${esc(f.id)}" aria-pressed="${picked.has(f.id)}" title="Pick ${esc(name)} for the colour square">${dot}${esc(f.name)}</button>`
+      : `<span class="f-name" title="${esc(name)}">${dot}${esc(f.name)}</span>`;
+    return `<div class="${cls}" data-key="${esc(f.key)}">${label}` +
       `<div class="f-track" role="slider" aria-label="${esc(name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" data-kind="${f.kind}" data-id="${esc(f.id)}"><div class="f-fill" style="height:${(v * 100).toFixed(1)}%"></div></div>` +
       `<span class="f-val">${f.held ? 'held · ' : ''}${pct(v)}</span>${open}</div>`;
   }).join('');
@@ -1210,6 +1302,14 @@ function renderFaders() {
 $('faderRow').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-open]');
   if (b && !b.disabled) openFaders(true, b.dataset.open);
+  const p = ev.target.closest('button[data-pick]');
+  if (p && !prep.on) {
+    if (picked.has(p.dataset.pick)) picked.delete(p.dataset.pick);
+    else picked.add(p.dataset.pick);
+    puck = null;
+    renderFaders();
+    renderSquare();
+  }
 });
 $('fRelease').addEventListener('click', () => {
   const ids = (layout.members?.[faders.group] ?? []).filter((id) => heldOf(id));
@@ -1281,20 +1381,43 @@ $('faderRow').addEventListener('pointerdown', (ev) => {
 // Tapping a song shows its parts (from the planned service) and a Start button, so a stray tap never changes the stage.
 // Starting goes where the page works: the stage, or this tablet's draft in Prepare.
 
-/** Open or not, and the running-order item picked in the list. */
-const songs = { open: false, pick: null };
+/**
+ * Open or not, the running-order item picked in the list, and what the sheet shows: 'list' (the songs, to jump to),
+ * 'edit' (Edit list) or 'load' (Load service).
+ */
+const songs = { open: false, pick: null, mode: 'list' };
 
 function openSongs(open) {
+  if (!open && document.activeElement === $('eName')) $('eName').blur();
   songs.open = open;
   $('songs').hidden = !open;
   $('songBtn').setAttribute('aria-expanded', String(open));
   if (open) {
     openFaders(false);
+    if (lk.open) openLookSheet(false);
     songs.pick = songOf(shown()).item?.id ?? (layout?.runningOrder ?? [])[0]?.id ?? null;
+  } else {
+    setSongsMode('list', false);
   }
   renderSongs();
   if (open) $('songList').querySelector('.picked')?.scrollIntoView({ block: 'center' });
 }
+
+/** Shows the song list, Edit list or Load service. Editing or loading the list turns Prepare off here first. */
+function setSongsMode(mode, draw = true) {
+  if (mode !== 'list' && prep.on) {
+    setPrepare(false);
+    toast('Prepare is off while the list changes.');
+  }
+  if (songs.mode === 'edit' && document.activeElement === $('eName')) $('eName').blur();
+  songs.mode = mode;
+  edit.deleting = null;
+  if (mode === 'load') askServices();
+  if (draw) renderSongs();
+}
+$('sEdit').addEventListener('click', () => setSongsMode(songs.mode === 'edit' ? 'list' : 'edit'));
+$('sLoad').addEventListener('click', () => setSongsMode('load'));
+$('sBack').addEventListener('click', () => setSongsMode('list'));
 $('songBtn').addEventListener('click', () => openSongs(!songs.open));
 $('sClose').addEventListener('click', () => openSongs(false));
 document.addEventListener('pointerdown', (ev) => {
@@ -1312,13 +1435,31 @@ function songRows() {
 
 function renderSongs() {
   if (!songs.open || !layout || !state) return;
+  const mode = songs.mode;
+  $('sBody').hidden = mode !== 'list';
+  $('eBody').hidden = mode !== 'edit';
+  $('lBody').hidden = mode !== 'load';
+  $('sBack').hidden = mode !== 'load';
+  $('sTitle').textContent = { list: 'Songs', edit: 'Edit list', load: 'Load service' }[mode];
+  $('sLoad').hidden = mode !== 'list' || !layout.planning?.enabled;
+  $('sEdit').hidden = mode === 'load';
+  $('sEdit').textContent = mode === 'edit' ? 'Done' : 'Edit list';
+  $('sEdit').setAttribute('aria-pressed', String(mode === 'edit'));
+  $('sEdit').classList.toggle('on', mode === 'edit');
+  const svc = layout.service;
+  $('sSub').textContent = mode === 'load' ? loadSvc.type
+    : svc ? [svc.title, svc.start, svc.place].filter(Boolean).join(' · ') : 'The running order';
+  if (mode === 'edit') return renderEdit();
+  if (mode === 'load') return renderLoad();
+  renderSongList();
+}
+
+function renderSongList() {
   const order = layout.runningOrder ?? [];
   const liveK = songOf(state).k;
   const prepK = prep.on && prep.state ? songOf(prep.state).k : -1;
   const next = nextStep();
   const nextId = next?.cmd.type === 'look' ? next.cmd.id : next?.cmd.type === 'safe' ? layout.basicLights : null;
-  const svc = layout.service;
-  $('sSub').textContent = svc ? [svc.title, svc.start, svc.place].filter(Boolean).join(' · ') : 'The running order';
   const html = songRows().map((r) => {
     if (r.kind === 'header') return `<div class="s-head caps">${esc(r.name)}</div>`;
     if (r.kind === 'verses') return `<div class="s-row s-other"><span>${esc(r.names.join(', '))}</span><small>no lights of its own</small></div>`;
@@ -1372,6 +1513,471 @@ $('sStart').addEventListener('click', () => {
   openSongs(false);
 });
 
+// ---- Edit list: the running order's names, order, new songs, another look, a timeline, Keep and Delete ----
+// The list on the left picks a song; its settings are on the right. Basic lights is always first and stays as it is.
+// These change the show, not the lights; they go to the server as the old page's Edit list sends them (no PIN).
+
+/** The row whose Delete was tapped once (a second tap deletes), and the ids before ＋ Add song (to pick the new one). */
+const edit = { deleting: null, addFrom: null, renaming: null };
+
+function renderEdit() {
+  const order = layout.runningOrder ?? [];
+  // A song that arrived from ＋ Add song is picked, with its name ready to type.
+  let fresh = null;
+  if (edit.addFrom) {
+    fresh = order.find((l) => !edit.addFrom.has(l.id)) ?? null;
+    if (fresh) {
+      edit.addFrom = null;
+      songs.pick = fresh.id;
+    }
+  }
+  if (!order.some((l) => l.id === songs.pick)) songs.pick = order[1]?.id ?? order[0]?.id ?? null;
+  const kept = new Set(layout.kept ?? []);
+  const timelines = layout.timelines ?? [];
+  setHtml($('eList'), order.map((l, k) => {
+    const tl = timelines.find((t) => t.id === l.timeline);
+    const tags = [isBasic(l) ? 'always first' : '', kept.has(l.id) ? 'kept' : '', tl ? `${tl.loop ? '⟳' : '▸'} ${tl.name}` : ''].filter(Boolean);
+    return `<button type="button" class="s-row s-song${songs.pick === l.id ? ' picked' : ''}" data-epick="${esc(l.id)}">` +
+      `<span class="s-sw" style="${esc(lookFill(l))}"></span><span>${k ? `${k}. ` : ''}${esc(l.name)}</span>${tags.length ? `<small>${esc(tags.join(' · '))}</small>` : ''}</button>`;
+  }).join(''));
+  if (fresh) $('eList').querySelector('.picked')?.scrollIntoView({ block: 'nearest' });
+
+  const k = order.findIndex((l) => l.id === songs.pick);
+  const item = order[k] ?? null;
+  const basic = !!item && isBasic(item);
+  $('eAddWhere').textContent = item ? `after ${item.name}, with the stage's look` : '';
+  $('eFixed').hidden = !basic;
+  $('eFields').hidden = !item || basic;
+  if (basic) $('eFixed').textContent = `${item.name} is always first in the list and keeps its name.`;
+  if (!item || basic) return;
+  if (document.activeElement !== $('eName')) $('eName').value = item.name;
+  $('eUp').disabled = k <= 1;
+  $('eDown').disabled = k >= order.length - 1;
+  // A song of the loaded service can't be kept: the next load replaces it.
+  const planned = (layout.fromPlan ?? []).includes(item.id);
+  $('eKeep').hidden = planned;
+  $('eKeep').classList.toggle('on', kept.has(item.id));
+  $('eKeep').setAttribute('aria-pressed', String(kept.has(item.id)));
+  $('eKeep').textContent = kept.has(item.id) ? 'Kept' : 'Keep';
+  // Another look: the quick looks, the list's other songs, then songs from earlier services; each once.
+  const seen = new Set([item.id, layout.basicLights]);
+  const group = (label, looks) => {
+    const opts = looks.filter((l) => !seen.has(l.id) && seen.add(l.id)).map((l) => `<option value="${esc(l.id)}">${esc(l.name)}</option>`);
+    return opts.length ? `<optgroup label="${esc(label)}">${opts.join('')}</optgroup>` : '';
+  };
+  const earlier = [...(layout.planning?.remembered ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'lv'));
+  setHtml($('eLook'), '<option value="">Copy the colours of …</option>' + group('Looks on the pads', layout.quickLooks ?? []) +
+    group('Songs in the list', order) + group('From earlier services', earlier));
+  $('eLook').value = '';
+  // A timeline that starts with the song: only once the show has timelines.
+  $('eTimeline').hidden = !timelines.length;
+  $('eTlLabel').hidden = !timelines.length;
+  setHtml($('eTimeline'), '<option value="">No timeline</option>' +
+    timelines.map((t) => `<option value="${esc(t.id)}">${t.loop ? '⟳ ' : ''}${esc(t.name)}${t.loop ? ' · loops' : ''}</option>`).join(''));
+  $('eTimeline').value = item.timeline ?? '';
+  const sure = edit.deleting === item.id;
+  $('eDelete').textContent = sure ? `Tap again to delete ${item.name}` : 'Delete';
+  $('eDelete').classList.toggle('sure', sure);
+  if (fresh) {
+    $('eName').focus();
+    $('eName').select();
+  }
+}
+
+/** The song picked in Edit list (never Basic lights), or null. */
+function editItem() {
+  const item = (layout?.runningOrder ?? []).find((l) => l.id === songs.pick);
+  return item && !isBasic(item) ? item : null;
+}
+
+$('eList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-epick]');
+  if (!b) return;
+  songs.pick = b.dataset.epick;
+  edit.deleting = null;
+  renderSongs();
+});
+/** A changed name goes when the field is left (Enter, or a tap elsewhere). */
+function commitName() {
+  const item = editItem();
+  const value = $('eName').value.trim();
+  if (!item || !value || value === item.name || edit.renaming === `${item.id}\n${value}`) {
+    if (item && !value) $('eName').value = item.name;
+    return;
+  }
+  // Enter and the blur after it send it once.
+  edit.renaming = `${item.id}\n${value}`;
+  waitFor(send({ type: 'renameItem', id: item.id, name: value }), () => { edit.renaming = null; });
+}
+$('eName').addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Enter' || ev.isComposing) return;
+  commitName();
+  $('eName').blur();
+});
+$('eName').addEventListener('blur', commitName);
+for (const [id, step] of [['eUp', -1], ['eDown', 1]]) {
+  $(id).addEventListener('click', () => {
+    const item = editItem();
+    if (!item) return;
+    const k = layout.runningOrder.findIndex((l) => l.id === item.id);
+    const to = k + step;
+    if (to < 1 || to >= layout.runningOrder.length) return;
+    send({ type: 'moveItem', id: item.id, to });
+  });
+}
+$('eKeep').addEventListener('click', () => {
+  const item = editItem();
+  if (item) send({ type: 'keepItem', id: item.id, kept: !(layout.kept ?? []).includes(item.id) });
+});
+$('eLook').addEventListener('change', () => {
+  const item = editItem();
+  const from = $('eLook').value;
+  $('eLook').value = '';
+  if (!item || !from) return;
+  const name = $('eLook').querySelector(`option[value="${CSS.escape(from)}"]`)?.textContent ?? 'that look';
+  waitFor(send({ type: 'itemCopyLook', item: item.id, from }), (msg) => { if (!msg.error) toast(`${item.name} has the colours of ${name} now`); });
+});
+$('eTimeline').addEventListener('change', () => {
+  const item = editItem();
+  if (item) send({ type: 'itemTimeline', item: item.id, timeline: $('eTimeline').value || null });
+});
+$('eDelete').addEventListener('click', () => {
+  const item = editItem();
+  if (!item) return;
+  if (edit.deleting !== item.id) {
+    edit.deleting = item.id;
+    return renderSongs();
+  }
+  edit.deleting = null;
+  // The one after it is picked next (or the one before, at the end).
+  const order = layout.runningOrder;
+  const k = order.findIndex((l) => l.id === item.id);
+  waitFor(send({ type: 'deleteItem', id: item.id }), (msg) => {
+    if (msg.error) return;
+    songs.pick = (order[k + 1] ?? order[k - 1])?.id ?? null;
+    toast(`${item.name} is deleted`);
+    renderSongs();
+  });
+});
+$('eAdd').addEventListener('click', () => {
+  const order = layout?.runningOrder ?? [];
+  const after = songs.pick ?? order[order.length - 1]?.id;
+  if (!after) return;
+  const before = new Set(order.map((l) => l.id));
+  waitFor(send({ type: 'addSong', after }), (msg) => {
+    if (msg.error) return;
+    edit.addFrom = before;
+    renderSongs();
+  });
+});
+
+// ---- Load service: the church's planned service into the list ----
+// Only while Planning is on in Settings. It lists the coming services of the kind chosen in Settings, nearest first,
+// then the last one. Load puts the service's items after Basic lights; the lights are never touched.
+
+/** The services as the server listed them, the one picked, the Load waiting for its answer, and a counter for late lists. */
+const loadSvc = { type: '', services: [], pick: null, problem: null, waiting: false, ref: null, ask: 0, clearing: false, std: false };
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A planned start as the planner writes it (2026-10-18T08:00:00, the church's time): "Sun 18 Oct", "08:00" and the day; or null. */
+function planDate(start) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(start ?? '');
+  if (!m) return null;
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return { date: `${DAYS[day.getDay()]} ${day.getDate()} ${MONTHS[day.getMonth()]}`, time: `${m[4]}:${m[5]}`, day, at };
+}
+const daysFromToday = (day) => {
+  const t = new Date();
+  return Math.round((day - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86_400_000);
+};
+/** "today", "this Sunday", "last week" … for the nearest coming service and the past ones. */
+function whenNote(d) {
+  const n = daysFromToday(d.day);
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n === -1) return 'yesterday';
+  if (n > 1 && n < 7) return `this ${LONG_DAYS[d.day.getDay()]}`;
+  if (n < -1 && n > -7) return `last ${LONG_DAYS[d.day.getDay()]}`;
+  if (n <= -7 && n > -14) return 'last week';
+  return '';
+}
+/** "5 songs have a look · 2 new get "All white"". */
+function looksLine(s) {
+  const n = (s.withLook ?? 0) + (s.newSongs ?? 0);
+  if (!n) return 'no songs';
+  if (!s.newSongs) return 'every song has a look';
+  const parts = [];
+  if (s.withLook) parts.push(`${plural(s.withLook, 'song')} ${s.withLook === 1 ? 'has' : 'have'} a look`);
+  const look = layout.planning?.newSongLook;
+  parts.push(`${s.newSongs} new${look ? ` ${s.newSongs === 1 ? 'gets' : 'get'} "${look}"` : ''}`);
+  return parts.join(' · ');
+}
+
+/** Asks the server for the services (it asks the planning service); a problem shows in the sheet. */
+async function askServices() {
+  const ask = ++loadSvc.ask;
+  Object.assign(loadSvc, { services: [], pick: null, problem: null, waiting: true, clearing: false, std: false });
+  renderSongs();
+  let answer;
+  try {
+    const res = await fetch('/api/planning/services');
+    const data = await res.json().catch(() => ({}));
+    answer = res.ok ? data : { error: data.error || 'That did not work.' };
+  } catch {
+    answer = { error: 'Not connected. Lights keep running; try again in a moment.' };
+  }
+  if (ask !== loadSvc.ask) return;
+  loadSvc.waiting = false;
+  if (answer.error) loadSvc.problem = answer.error;
+  else {
+    loadSvc.type = answer.type ?? '';
+    loadSvc.services = answer.services ?? [];
+    // Today's service if there is one, else the nearest coming one, else the last one.
+    const can = loadSvc.services.filter((s) => s.items > 0 && planDate(s.start));
+    const now = Date.now();
+    loadSvc.pick = (can.find((s) => daysFromToday(planDate(s.start).day) === 0) ?? can.find((s) => planDate(s.start).at >= now) ?? can[0])?.id ?? null;
+  }
+  renderSongs();
+}
+
+function renderLoad() {
+  const now = Date.now();
+  const firstComing = loadSvc.services.find((s) => (planDate(s.start)?.at ?? 0) >= now);
+  const busy = loadSvc.ref !== null;
+  setHtml($('lList'), loadSvc.services.map((s) => {
+    const d = planDate(s.start);
+    const note = d && (s === firstComing || d.at < now) ? whenNote(d) : '';
+    const what = s.items ? [plural(s.items, 'item'), s.songs ? plural(s.songs, 'song') : ''].filter(Boolean).join(' · ') : 'not planned yet';
+    return `<button type="button" class="s-row s-song l-svc${s.id === loadSvc.pick ? ' picked' : ''}" data-svc="${esc(s.id)}"${!s.items || busy ? ' disabled' : ''}>` +
+      `<span class="l-date"><b>${esc(d ? d.date : s.start)}</b><small>${esc(d ? d.time : '')}</small></span><span>${esc(what)}</span>${note ? `<small>${esc(note)}</small>` : ''}</button>`;
+  }).join(''));
+  const s = loadSvc.services.find((x) => x.id === loadSvc.pick) ?? null;
+  const d = s ? planDate(s.start) : null;
+  $('lName').textContent = s ? [d?.date, d?.time].filter(Boolean).join(' · ') || s.start : loadSvc.waiting ? '…' : '—';
+  $('lFacts').textContent = s ? (s.items ? looksLine(s) : 'Not planned yet') : '';
+  const problem = loadSvc.problem ?? (loadSvc.waiting ? 'Asking the planning service …' : loadSvc.services.length ? null : 'No services are planned yet.');
+  $('lProblem').hidden = !problem;
+  $('lProblem').textContent = problem ?? '';
+  $('lProblem').classList.toggle('bad', !!loadSvc.problem);
+  $('lClear').hidden = !layout.service;
+  $('lClearOpen').hidden = loadSvc.clearing;
+  $('lClearAsk').hidden = !loadSvc.clearing;
+  $('lStdOpen').hidden = loadSvc.std;
+  $('lStdAsk').hidden = !loadSvc.std;
+  $('lLoad').disabled = !s || !s.items || busy;
+  $('lLoad').textContent = busy ? 'Loading …' : s && d ? `Load ${d.date}` : 'Load';
+}
+
+$('lList').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-svc]');
+  if (!b || b.disabled) return;
+  loadSvc.pick = b.dataset.svc;
+  renderSongs();
+});
+$('lLoad').addEventListener('click', () => {
+  const s = loadSvc.services.find((x) => x.id === loadSvc.pick);
+  if (!s || loadSvc.ref !== null) return;
+  loadSvc.problem = null;
+  const d = planDate(s.start);
+  loadSvc.ref = waitFor(send({ type: 'loadService', id: s.id }), (msg) => {
+    loadSvc.ref = null;
+    if (msg.error) {
+      loadSvc.problem = msg.error;
+      renderSongs();
+      return true;
+    }
+    toast(d ? `${d.date} is loaded` : 'The service is loaded');
+    setSongsMode('list');
+  });
+  renderSongs();
+});
+const ask = (key, on) => () => {
+  loadSvc[key] = on;
+  renderSongs();
+};
+$('lClearOpen').addEventListener('click', ask('clearing', true));
+$('lClearNo').addEventListener('click', ask('clearing', false));
+$('lStdOpen').addEventListener('click', ask('std', true));
+$('lStdNo').addEventListener('click', ask('std', false));
+$('lClearYes').addEventListener('click', () => {
+  loadSvc.clearing = false;
+  waitFor(send({ type: 'clearService' }), (msg) => {
+    if (msg.error) return;
+    toast('The service is off the list');
+    setSongsMode('list');
+  });
+  renderSongs();
+});
+$('lStdYes').addEventListener('click', () => {
+  loadSvc.std = false;
+  waitFor(send({ type: 'standardSongs' }), (msg) => {
+    if (msg.error) return;
+    toast('Song 1 to Song 5 are in the list');
+    setSongsMode('list');
+  });
+  renderSongs();
+});
+
+// ---- The problem pill: only when something is wrong with the lights; a tap says what, who to call and what still works ----
+
+/** A sentence ends with a full stop. */
+const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+/**
+ * What the pill and its box say for the live state ({ pill, short, title, text }), or null when nothing is wrong. The same
+ * words as the old operator page's (problemWords in web/operator/app.js): change them together.
+ */
+function problemWords(s) {
+  const notYou = "It isn't something you did.";
+  if (s.output === 'off') {
+    return {
+      pill: 'Not sending to the lights',
+      short: 'Not sending',
+      title: "The lights aren't getting any commands",
+      text: `Light Runner is working, but its output to the lights is switched off, so the stage won't follow your taps. Usually another desk, such as Lightkey, has the lights for now. ${notYou}`,
+    };
+  }
+  if (s.output !== 'lost') return null;
+  if (s.outputProblemKind === 'other-desk') {
+    return {
+      pill: 'Another desk is sending',
+      short: 'Another desk',
+      title: 'Another desk is also sending to the lights',
+      text: `${sentence(s.outputProblem ?? 'Another desk is also sending')} The lights may follow it instead of your taps. ${notYou}`,
+    };
+  }
+  return {
+    pill: 'Lights not answering',
+    short: 'Not answering',
+    title: "The lights aren't answering",
+    text: `${sentence(s.outputProblem ?? 'The lighting network box is not answering')} Light Runner keeps sending, but the stage may not follow your taps. ${notYou}`,
+  };
+}
+
+function renderProblem() {
+  const words = problemWords(state);
+  const pill = $('problemPill');
+  pill.hidden = !words;
+  if (!words) {
+    if (menuOpen?.menu === $('problemBox')) closeMenu();
+    return;
+  }
+  // The short words where the bar is narrow (CSS), or while a timeline note shares it.
+  $('problemLong').textContent = words.pill;
+  $('problemShort').textContent = words.short;
+  pill.classList.toggle('tight', !!state.timeline);
+  pill.title = words.pill;
+  $('pbTitle').textContent = words.title;
+  $('pbText').textContent = words.text;
+  const who = [layout?.contact?.name, layout?.contact?.phone].filter(Boolean).join(' · ');
+  $('pbContact').hidden = !who;
+  $('pbContactText').textContent = who;
+}
+$('problemPill').addEventListener('click', () => {
+  if (menuOpen?.menu === $('problemBox')) return closeMenu();
+  openMenu('problemBox', $('problemPill'));
+  $('problemPill').setAttribute('aria-expanded', 'true');
+});
+$('pbOk').addEventListener('click', () => closeMenu());
+
+// ---- A timeline running on the stage: its name, where it is, and Stop (anyone may stop it; the lights stay as they are) ----
+
+const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+
+function renderTimeline() {
+  const tl = state.timeline ?? null;
+  $('tlNote').hidden = !tl;
+  if (!tl) return;
+  $('tlName').textContent = tl.name;
+  $('tlPos').textContent = `${clock(tl.pos)} / ${clock(tl.duration)}${tl.playing ? '' : ' · paused'}`;
+}
+$('tlStop').addEventListener('click', () => {
+  const tl = state?.timeline;
+  if (!tl) return;
+  if (!connected) return toast('Not connected. Lights keep running; try again in a moment.');
+  socket.send(JSON.stringify({ type: 'timelineStop', id: tl.id, ref: ++ref }));
+});
+
+// ---- New look: the stage (the draft in Prepare) as a look on the pads ----
+// It starts with the groups that were changed (every group when none was); a tap leaves one out or puts it back.
+
+/** Open or not, and the groups it sets. */
+const lk = { open: false, groups: new Set() };
+
+function openLookSheet(open) {
+  lk.open = open;
+  $('lookSheet').hidden = !open;
+  if (open) {
+    openSongs(false);
+    openFaders(false);
+    const s = shown();
+    const changed = lightGroups().filter((g) => s?.groups?.[g.id]?.changed).map((g) => g.id);
+    lk.groups = new Set(changed.length ? changed : lightGroups().map((g) => g.id));
+    $('lkName').value = '';
+  } else if (document.activeElement === $('lkName')) {
+    $('lkName').blur();
+  }
+  renderLookSheet();
+}
+
+/** A name for a new look that no quick look has yet: "Look 3". */
+function newLookName() {
+  const taken = new Set((layout?.quickLooks ?? []).map((q) => q.name.toLowerCase()));
+  let n = (layout?.quickLooks ?? []).length + 1;
+  while (taken.has(`look ${n}`)) n++;
+  return `Look ${n}`;
+}
+
+function renderLookSheet() {
+  if (!lk.open || !layout || !state) return;
+  const s = shown();
+  $('lkSub').textContent = prep.on ? 'from the draft, as it is now' : 'from the stage, as it is now';
+  $('lkName').placeholder = newLookName();
+  setHtml($('lkGroups'), lightGroups().map((g) => {
+    const st = s?.groups?.[g.id];
+    const on = lk.groups.has(g.id);
+    const what = st ? changeName(st, presetOf(g.id, st.preset)) : '';
+    return `<button type="button" class="btn lk-group${on ? ' on' : ''}" data-group="${esc(g.id)}" aria-pressed="${on}">` +
+      `<span class="dot" style="background:${esc(groupColour(g.id, s))}"></span><span>${esc(g.name)}</span><small>${on ? esc(what) : 'left out'}</small></button>`;
+  }).join(''));
+  $('lkSave').disabled = lk.groups.size === 0;
+}
+$('lkGroups').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-group]');
+  if (!b) return;
+  const g = b.dataset.group;
+  if (lk.groups.has(g)) lk.groups.delete(g);
+  else lk.groups.add(g);
+  renderLookSheet();
+});
+$('lkClose').addEventListener('click', () => openLookSheet(false));
+$('lkName').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter' && !ev.isComposing) $('lkName').blur();
+});
+$('lkSave').addEventListener('click', () => {
+  const groups = lightGroups().map((g) => g.id).filter((g) => lk.groups.has(g));
+  if (!groups.length) return toast('Pick at least one group.');
+  const name = $('lkName').value.trim() || newLookName();
+  const s = shown();
+  // On the old page's Quick looks it goes on the Effects tab when it runs an effect, else Colours.
+  const tab = groups.some((g) => effectOf(g, s)) ? 'effects' : 'colours';
+  waitFor(send({ type: 'saveQuickLook', name, tab, groups }), (msg) => {
+    if (msg.error) return;
+    toast(`Saved: ${name}, on the pads`);
+    openLookSheet(false);
+  });
+});
+document.addEventListener('pointerdown', (ev) => {
+  if (!lk.open || !(ev.target instanceof Element)) return;
+  if (ev.target.closest('#lookSheet, #pads')) return;
+  openLookSheet(false);
+}, true);
+
 // ---- Top bar: Fade steps through the choices; Tap sets the tempo from the last few taps ----
 
 // The Fade and Tempo menus open under their button; a tap anywhere else closes them. Fade and Tempo always change the
@@ -1393,6 +1999,7 @@ function closeMenu() {
   if (!menuOpen) return;
   menuOpen.menu.hidden = true;
   menuOpen.button.classList.remove('open');
+  menuOpen.button.setAttribute('aria-expanded', 'false');
   menuOpen = null;
 }
 document.addEventListener('pointerdown', (ev) => {

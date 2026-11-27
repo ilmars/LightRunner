@@ -98,7 +98,7 @@ button { font: inherit; color: inherit; }
 
 /* Top bar */
 .top { padding: 0 10px 0 16px; }
-.now { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.now { display: flex; flex-direction: column; gap: 2px; min-width: 80px; flex: 0 1 auto; }
 .now-name { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Left column */
@@ -626,3 +626,85 @@ body.prepare .steps .btn.here small { color: var(--st-violet); }
 .fx-bar .btn { min-height: 36px; height: 36px; }
 #padsFor { display: none; }
 .pads-head { flex-wrap: nowrap; }
+
+/* The problem pill (only when something is wrong with the lights) and what it means. */
+.problem-pill { flex: none; height: 40px; gap: 6px; color: var(--st-danger); box-shadow: inset 0 0 0 1px var(--st-danger-edge); background: none; font-size: 13px; }
+.problem-pill .p-dot { font-size: 10px; }
+.problem-pill .p-short, .problem-pill.tight .p-long { display: none; }
+.problem-pill.tight .p-short { display: inline; }
+@media (max-width: 899px) {
+  .problem-pill .p-long { display: none; }
+  .problem-pill .p-short { display: inline; }
+}
+.problem-box { width: min(380px, calc(100vw - 16px)); }
+.pb-text { font-size: 14px; line-height: 1.45; color: var(--st-text); font-weight: 400; }
+.pb-contact { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--st-tile); }
+.pb-contact[hidden] { display: none; }
+.problem-box .btn { align-self: flex-end; }
+
+/* A timeline running on the stage: a quiet note with Stop. */
+.tl-note { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 4px; height: 44px; border-radius: var(--st-r-btn); box-shadow: inset 0 0 0 1px var(--st-edge-hi); }
+.tl-note[hidden] { display: none; }
+.tl-text { display: flex; flex-direction: column; min-width: 0; }
+.tl-text b { font-weight: 600; font-size: 13px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-note .sub { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-note .btn { height: 36px; width: 36px; font-size: 11px; }
+
+/* Save live: amber, as a change is; in Prepare it stays violet. */
+.save.live { background: var(--st-changed-fill); box-shadow: inset 0 0 0 1px var(--st-changed-edge); }
+.save.live .hold { background: rgba(255, 179, 90, 0.18); }
+#backAll { flex: none; }
+
+/* A single light's name picks it for the colour square. */
+.f-pick { border: 0; background: none; padding: 4px 6px; margin: -4px -6px; border-radius: 8px; cursor: pointer; color: inherit; }
+.f-pick.on { background: var(--st-picked-fill); box-shadow: inset 0 0 0 1px var(--st-picked-edge); }
+
+/* The song sheet's Edit list and Load service. */
+.s-body[hidden] { display: none; }
+/* Edit list: the songs scroll, and ＋ Add song stays in sight below them. */
+#eBody > .s-list { overflow: hidden; padding-right: 0; }
+.e-list { display: flex; flex-direction: column; gap: 4px; flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+.e-add { border: 1px dashed var(--st-edge-hi); background: none; color: var(--st-muted); cursor: pointer; margin-top: 4px; flex: none; }
+.e-add small { color: var(--st-dim); }
+.e-fields { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; overflow-y: auto; }
+.e-fields[hidden] { display: none; }
+.e-fields > .caps { padding-top: 6px; }
+.e-name { height: 48px; }
+.e-name input { font-size: 18px; }
+.e-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.e-row[hidden] { display: none; }
+.e-select {
+  height: 48px;
+  border: 0;
+  border-radius: var(--st-r-btn);
+  padding: 0 12px;
+  background: var(--st-panel);
+  box-shadow: inset 0 0 0 1px var(--st-edge-hi);
+  color: var(--st-text);
+  font: 500 14px var(--st-font);
+}
+.e-select[hidden] { display: none; }
+.btn.on[aria-pressed] { background: var(--st-picked-fill); box-shadow: inset 0 0 0 1px var(--st-picked-edge); }
+.e-delete { color: var(--st-danger); box-shadow: inset 0 0 0 1px var(--st-danger-edge); }
+.e-delete.sure { background: rgba(255, 154, 154, 0.12); }
+.l-svc:disabled { opacity: 0.45; cursor: default; }
+.l-date { display: flex; flex-direction: column; min-width: 92px; flex: none; }
+.l-date small { font-size: 11px; }
+.l-problem { margin: 4px 0 0; font-size: 13px; }
+.l-problem.bad { color: var(--st-danger); }
+.l-ask { padding-top: 2px; }
+
+/* New look. */
+.lk-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.lk-body > .caps { padding-top: 4px; }
+.lk-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; overflow-y: auto; min-height: 0; }
+.lk-group { height: 52px; justify-content: flex-start; gap: 8px; color: var(--st-dim); }
+.lk-group.on { color: var(--st-text); background: var(--st-picked-fill); box-shadow: inset 0 0 0 1px var(--st-picked-edge); }
+.lk-group span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-group small { margin-left: auto; font-size: 11px; color: var(--st-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+.lk-group:not(.on) .dot { opacity: 0.3; }
+
+@media (max-width: 599px) {
+  .tl-text { display: none; }
+  .problem-pill { font-size: 12px; }
+}
