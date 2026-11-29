@@ -1146,7 +1146,7 @@ test('the pages, the font and the icon are served with their types', () => withA
     assert.match(html, /<link rel="apple-touch-icon" href="\/shared\/icon-180\.png">/, page);
   }
   const css = await (await get('/shared/theme.css')).text();
-  assert.match(css, /--ds-font: Inter, system-ui/);
+  assert.match(css, /--ds-font: 'Inter Tight', Inter, system-ui/);
   for (const m of css.matchAll(/url\(([^)]+\.woff2)\)/g)) assert.equal((await get(`/shared/${m[1]}`)).status, 200, m[1]);
 }));
 
@@ -1189,7 +1189,7 @@ test('the app manifest and the service worker are served, and every page links t
     assert.ok(html.includes('<script type="module" src="/shared/pwa.js"></script>'), page);
     assert.ok(html.includes('<meta name="apple-mobile-web-app-capable" content="yes">'), page);
     assert.ok(html.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black">'), page);
-    assert.ok(html.includes('<meta name="theme-color" content="#090F1C">'), page);
+    assert.ok(html.includes('<meta name="theme-color" content="#0c0d11">'), page);
   }
 }));
 

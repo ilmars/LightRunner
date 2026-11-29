@@ -1,9 +1,10 @@
 /* Light Runner design system: one set of tokens and base components for every page.
-   Dark navy, soft tinted glass: panels and controls are flat translucent surfaces
-   with a faint 1 px edge, no bevels, no heavy shadows. Selected, held and warning
-   states are tinted glass (blue, amber, red). Brightness is capped for a dark
-   room: no large area is bright, saturated colours are mixed down, and the bright
-   accent (#4389E8) is only used for thin lines.
+   Near-black, as the stage look of the Live page (since 29 Nov 2026; navy glass
+   before): flat dark panels and controls with a faint 1 px edge, no bevels, no
+   heavy shadows. Selected is a faint light tint; held and warning states are
+   amber, delete red, Prepare violet. Brightness is capped for a dark room: no
+   large area is bright, saturated colours are mixed down, and the light grey
+   accent is only used for thin lines.
    See docs/design-system.md. Class names are prefixed ds- so they never clash
    with a page's own classes. */
 
@@ -47,72 +48,72 @@
 }
 
 :root {
-  /* Page and panels, darkest to lightest (the designer's restyle, 20 Oct 2026). */
-  --ds-bg: #090F1C;
+  /* Page and panels, darkest to lightest: the stage look's near-black (29 Nov 2026; was navy glass). */
+  --ds-bg: #0c0d11;
   /* The ground as r, g, b, for rgba() (a bar the page scrolls under). */
-  --ds-bg-rgb: 9, 15, 28;
-  --ds-bg-deep: #070C17;
+  --ds-bg-rgb: 12, 13, 17;
+  --ds-bg-deep: #08090c;
   /* A panel's colour over the ground, for places that need it solid. */
-  --ds-surface: #141D30;
-  --ds-surface-hi: #18233A;
+  --ds-surface: #15171d;
+  --ds-surface-hi: #1d2028;
   /* Translucent layers on top of a panel. */
-  --ds-elevated: rgba(148, 163, 184, 0.10);
-  --ds-selected: rgba(67, 137, 232, 0.22);
+  --ds-elevated: rgba(255, 255, 255, 0.06);
+  --ds-selected: rgba(236, 238, 243, 0.18);
   /* Small marks only (ticks, focus edges): never a large area. */
-  --ds-mark: #68758F;
-  /* Blue = selected / on stage: a soft tint for areas, the bright one for thin lines and focus. */
-  --ds-accent-fill: #3A6FB8;
-  --ds-accent: #4389E8;
-  --ds-edge-on: rgba(67, 137, 232, 0.5);
-  /* A held or pressed blue control's edge (Flash, Puff, Go). */
-  --ds-edge-held: rgba(67, 137, 232, 0.7);
+  --ds-mark: #5b606c;
+  /* Selected / on stage: a faint light tint for areas, the light grey for thin lines and focus. */
+  --ds-accent-fill: #4a4e59;
+  --ds-accent: #c9ccd4;
+  --ds-edge-on: rgba(236, 238, 243, 0.32);
+  /* A held or pressed control's edge (Flash, Puff, Go). */
+  --ds-edge-held: rgba(236, 238, 243, 0.5);
   /* Text. */
-  --ds-text: #E3E8F0;
-  --ds-muted: #97A4BA;
-  --ds-muted-on: #B7C1D1;
+  --ds-text: #eceef3;
+  --ds-muted: #8a8f9c;
+  --ds-muted-on: #b4b8c2;
   /* Status. Amber = changed, Master below full, problems; red = Blackout, delete; violet = Prepare. */
   --ds-ok: #2f9e5b;
-  --ds-warn: #E3A646;
-  --ds-warn-text: #E3A646;
-  --ds-warn-tint: rgba(227, 166, 70, 0.13);
-  --ds-warn-edge: rgba(227, 166, 70, 0.38);
-  --ds-danger: 227, 106, 111;
-  --ds-danger-text: #EC8286;
-  --ds-danger-fill: rgba(227, 106, 111, 0.12);
-  --ds-danger-edge: rgba(227, 106, 111, 0.35);
-  --ds-violet: #B0A6F5;
-  --ds-violet-tint: rgba(161, 147, 242, 0.13);
-  --ds-violet-edge: rgba(171, 160, 244, 0.5);
+  --ds-warn: #ffb35a;
+  --ds-warn-text: #ffb35a;
+  --ds-warn-tint: rgba(255, 179, 90, 0.12);
+  --ds-warn-edge: rgba(255, 179, 90, 0.38);
+  --ds-danger: 255, 154, 154;
+  --ds-danger-text: #ff9a9a;
+  --ds-danger-fill: rgba(255, 154, 154, 0.1);
+  --ds-danger-edge: rgba(255, 154, 154, 0.3);
+  --ds-violet: #b9a6ff;
+  --ds-violet-tint: rgba(185, 166, 255, 0.13);
+  --ds-violet-edge: rgba(185, 166, 255, 0.5);
 
   /* Shape. */
-  --ds-r-panel: 18px;
+  --ds-r-panel: 16px;
   --ds-r-bar: 16px;
-  --ds-r-tile: 12px;
-  --ds-r-small: 10px;
+  --ds-r-tile: 14px;
+  --ds-r-small: 12px;
   --ds-r-pill: 999px;
   --ds-gap: 10px;
   --ds-gap-tight: 8px;
   --ds-pad: 14px;
   --ds-target: 44px;
 
-  /* Surfaces: flat glass with a 1 px edge (drawn inside, so it takes no room). No bevels, no heavy shadows. */
-  --ds-edge: rgba(148, 163, 184, 0.14);
-  --ds-shadow-raise: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
-  --ds-shadow-low: inset 0 0 0 1px rgba(148, 163, 184, 0.14);
-  --ds-shadow-inset: inset 0 0 0 1px rgba(148, 163, 184, 0.08);
+  /* Surfaces: flat with a faint 1 px edge (drawn inside, so it takes no room). No bevels, no heavy shadows. */
+  --ds-edge: rgba(255, 255, 255, 0.08);
+  --ds-shadow-raise: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --ds-shadow-low: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --ds-shadow-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 
-  /* Fills, translucent so panels read as glass. */
-  --ds-panel-fill: rgba(28, 39, 62, 0.58);
-  --ds-tile-fill: rgba(255, 255, 255, 0.035);
-  --ds-tile-fill-on: rgba(67, 137, 232, 0.16);
-  --ds-fill-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(0, 0, 0, 0.04) 100%);
-  --ds-slab-fill: linear-gradient(90deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.18));
+  /* Fills: flat dark panels and tiles; the picked tint is translucent. */
+  --ds-panel-fill: #15171d;
+  --ds-tile-fill: #1d2028;
+  --ds-tile-fill-on: rgba(236, 238, 243, 0.12);
+  --ds-fill-sheen: none;
+  --ds-slab-fill: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14));
   /* Popovers, menus and sheets over other content; --ds-popover is the solid one (the problem explanation). */
-  --ds-glass: rgba(20, 28, 46, 0.94);
-  --ds-popover: #141C2E;
+  --ds-glass: rgba(21, 23, 29, 0.97);
+  --ds-popover: #15171d;
 
   /* Type: size and weight carry the hierarchy; panel titles semibold, the rest regular. */
-  --ds-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --ds-font: 'Inter Tight', Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --ds-fs-label: 13px;
   --ds-fs-body: 16px;
   --ds-fs-value: 18px;
@@ -199,7 +200,7 @@
    little of the control's own colour (--c, set by the page). No thumb; the
    value is shown next to the slider. */
 .ds-fill {
-  --c: #6a7898;
+  --c: #6b707c;
   position: relative;
   height: 44px;
   border-radius: var(--ds-r-tile);
@@ -271,7 +272,7 @@
 .ds-field {
   min-height: var(--ds-target); padding: 0 14px; border: 0;
   border-radius: var(--ds-r-small);
-  background: rgba(148, 170, 210, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: rgba(160, 164, 174, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   color: var(--ds-text); font: inherit; font-size: 17px;
 }
 .ds-field:focus { outline: none; box-shadow: inset 0 0 0 1px var(--ds-accent); }
@@ -305,7 +306,7 @@
 /* Add tile: a dashed edge marks "add" (＋ Add a universe, ＋ Add group). */
 .ds-add {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: var(--ds-target); padding: 0 16px; border: 1px dashed rgba(148, 163, 184, 0.28); border-radius: var(--ds-r-tile);
+  min-height: var(--ds-target); padding: 0 16px; border: 1px dashed rgba(160, 164, 174, 0.28); border-radius: var(--ds-r-tile);
   background: transparent; color: var(--ds-muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
 }
 .ds-add:hover { color: var(--ds-text); }
@@ -375,7 +376,7 @@ select.ds-field option { background: var(--ds-surface); color: var(--ds-text); }
    segmented control with the whole words. */
 .ds-stage-switch {
   position: absolute; top: 6px; left: 6px; z-index: 2; display: flex; gap: 1px; padding: 1px; border-radius: 8px;
-  background: rgba(4, 7, 13, 0.62); box-shadow: inset 0 0 0 1px var(--ds-edge);
+  background: rgba(8, 9, 12, 0.62); box-shadow: inset 0 0 0 1px var(--ds-edge);
 }
 .ds-stage-switch > button {
   position: relative; min-width: 44px; height: 22px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent;
@@ -391,7 +392,7 @@ select.ds-field option { background: var(--ds-surface); color: var(--ds-text); }
 .ds-stage-switch > button[data-on="true"] { color: var(--ds-muted-on); background: transparent; box-shadow: none; }
 @container stage (min-width: 520px) {
   .ds-stage-switch > button[data-on="false"] { display: inline-flex; }
-  .ds-stage-switch > button[data-on="true"] { color: var(--ds-text); background: var(--ds-tile-fill-on); box-shadow: inset 0 0 0 1px rgba(67, 137, 232, 0.35); }
+  .ds-stage-switch > button[data-on="true"] { color: var(--ds-text); background: var(--ds-tile-fill-on); box-shadow: inset 0 0 0 1px rgba(236, 238, 243, 0.35); }
   .ds-stage-switch .sv-long { display: inline; }
   .ds-stage-switch .sv-short, .ds-stage-switch .sv-swap { display: none; }
 }
@@ -403,17 +404,17 @@ select.ds-field option { background: var(--ds-surface); color: var(--ds-text); }
 }
 .ds-stage-grip::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 3px; margin: -1.5px 0 0 -14px; border-radius: 2px;
-  background: rgba(148, 163, 184, 0.24);
+  background: rgba(160, 164, 174, 0.24);
 }
-.ds-stage-grip:hover::after, .ds-stage-grip.dragging::after { background: rgba(148, 163, 184, 0.48); }
+.ds-stage-grip:hover::after, .ds-stage-grip.dragging::after { background: rgba(160, 164, 174, 0.48); }
 .ds-stage-grip:focus-visible { outline: 1px solid var(--ds-accent); outline-offset: -1px; }
 .ds-stage-grip--corner { width: 44px; cursor: nwse-resize; }
 .ds-stage-grip--corner::after {
   left: auto; top: auto; right: 7px; bottom: 7px; width: 11px; height: 11px; margin: 0; border-radius: 0;
-  background: linear-gradient(135deg, transparent 52%, rgba(148, 163, 184, 0.3) 52% 60%, transparent 60% 76%, rgba(148, 163, 184, 0.3) 76% 84%, transparent 84%);
+  background: linear-gradient(135deg, transparent 52%, rgba(160, 164, 174, 0.3) 52% 60%, transparent 60% 76%, rgba(160, 164, 174, 0.3) 76% 84%, transparent 84%);
 }
 .ds-stage-grip--corner:hover::after, .ds-stage-grip--corner.dragging::after {
-  background: linear-gradient(135deg, transparent 52%, rgba(148, 163, 184, 0.55) 52% 60%, transparent 60% 76%, rgba(148, 163, 184, 0.55) 76% 84%, transparent 84%);
+  background: linear-gradient(135deg, transparent 52%, rgba(160, 164, 174, 0.55) 52% 60%, transparent 60% 76%, rgba(160, 164, 174, 0.55) 76% 84%, transparent 84%);
 }
 
 /* ---- The stage look: the new operator page (web/live/), Home A's style toned down for a dark room ----

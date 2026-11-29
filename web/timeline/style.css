@@ -53,7 +53,7 @@ body.prepare .start-btn { background: var(--ds-violet-tint); box-shadow: inset 0
 .start-btn[aria-pressed="true"] { background: var(--ds-selected); box-shadow: inset 0 0 0 1px var(--ds-edge-held); }
 /* Playing: Start stays lit (not faded like a button that can't be used). */
 .start-btn[aria-pressed="true"]:disabled { opacity: 1; }
-body.prepare .start-btn[aria-pressed="true"] { background: rgba(161, 147, 242, 0.22); }
+body.prepare .start-btn[aria-pressed="true"] { background: rgba(185, 166, 255, 0.22); }
 
 /* ---- Recording and layers ---- */
 .lanes-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
@@ -91,7 +91,7 @@ body.prepare .start-btn[aria-pressed="true"] { background: rgba(161, 147, 242, 0
 .lane-label.sel { background: var(--ds-tile-fill-on); box-shadow: inset 2px 0 0 var(--ds-accent); }
 
 /* The lanes scroll sideways (a finger or a trackpad); the ruler and the waveform stay put and are drawn for what is in view. */
-.lanes { position: relative; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.25) transparent; }
+.lanes { position: relative; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: rgba(160, 164, 174, 0.25) transparent; }
 .track { position: relative; min-width: 100%; }
 .ruler, .wave { position: sticky; left: 0; display: block; }
 .ruler { height: 24px; cursor: pointer; touch-action: none; }
@@ -100,13 +100,13 @@ body.prepare .start-btn[aria-pressed="true"] { background: rgba(161, 147, 242, 0
 /* A finger scrolls the layers sideways; a tap chooses or adds; only the chosen block (and its grips) can be dragged sideways
    (a swipe up or down on them still scrolls the page). */
 .row-lane { position: relative; height: var(--row-h); border-top: 1px solid var(--ds-edge); touch-action: manipulation; }
-.row-lane.sel { background: rgba(67, 137, 232, 0.05); }
+.row-lane.sel { background: rgba(236, 238, 243, 0.05); }
 .block {
   position: absolute; top: 7px; height: 40px; min-width: 4px; padding: 4px 8px; border-radius: var(--ds-r-small); overflow: hidden;
-  font-size: 12px; line-height: 1.2; white-space: nowrap; color: var(--ds-text); background: rgba(148, 163, 184, 0.12);
+  font-size: 12px; line-height: 1.2; white-space: nowrap; color: var(--ds-text); background: rgba(160, 164, 174, 0.12);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.block small { display: block; color: rgba(227, 232, 240, 0.7); font-size: 11px; }
+.block small { display: block; color: rgba(236, 238, 243, 0.7); font-size: 11px; }
 .block .label { position: relative; }
 .block .name { display: flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; }
 .block .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; opacity: 0.85; }
@@ -115,15 +115,15 @@ body.prepare .start-btn[aria-pressed="true"] { background: rgba(161, 147, 242, 0
 .block.missing.sel { box-shadow: inset 0 0 0 2px var(--ds-warn); }
 /* The chosen block's edges: a 44 px handle each, drawn as a small grip. */
 .grip { position: absolute; top: 7px; width: 44px; height: 40px; margin-left: -22px; z-index: 3; touch-action: pan-y; cursor: ew-resize; }
-.grip::after { content: ""; position: absolute; left: 19px; top: 11px; width: 6px; height: 18px; border-radius: 3px; background: var(--ds-muted-on); opacity: 0.85; box-shadow: 0 0 0 1px rgba(9, 15, 28, 0.7); }
+.grip::after { content: ""; position: absolute; left: 19px; top: 11px; width: 6px; height: 18px; border-radius: 3px; background: var(--ds-muted-on); opacity: 0.85; box-shadow: 0 0 0 1px rgba(12, 13, 17, 0.7); }
 body.dragging, body.dragging .block, body.dragging .row-lane { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 /* The rise: a dark fade at the front of the block. */
-.block .ramp { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(9, 15, 28, 0.85), transparent); }
+.block .ramp { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, rgba(12, 13, 17, 0.85), transparent); }
 .marker-lines { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
-.marker-line { position: absolute; top: 0; bottom: 0; border-left: 1px dashed rgba(227, 166, 70, 0.55); }
+.marker-line { position: absolute; top: 0; bottom: 0; border-left: 1px dashed rgba(255, 179, 90, 0.55); }
 .marker-line button {
   position: absolute; left: 0; top: 26px; max-width: 180px; min-height: 22px; padding: 2px 6px 2px 4px; border: 0; border-radius: 6px;
-  background: rgba(9, 15, 28, 0.72); color: var(--ds-warn-text); font: inherit; font-size: 11px; text-align: left;
+  background: rgba(12, 13, 17, 0.72); color: var(--ds-warn-text); font: inherit; font-size: 11px; text-align: left;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: auto; cursor: pointer;
 }
 .playhead { position: absolute; top: 0; bottom: 0; left: 0; width: 2px; margin-left: -1px; background: var(--ds-accent); pointer-events: none; will-change: transform; }
@@ -190,7 +190,7 @@ body.prepare .stage-card {
 body.prepare .stage-card .legend { display: none; }
 /* 300 × 124, or the size made with the grip (set on the box by the page, within the panel); always the small one in Prepare. */
 .stage-wrap { grid-area: view; position: relative; justify-self: start; width: var(--stage-w, 300px); max-width: 100%; container: stage / inline-size; }
-.stage { width: 100%; height: var(--stage-h, 124px); background: #04070D; border-radius: 12px; display: block; }
+.stage { width: 100%; height: var(--stage-h, 124px); background: #08090c; border-radius: 12px; display: block; }
 body.prepare .stage-wrap { width: 300px; }
 body.prepare .stage { height: 124px; }
 body.prepare .stage-grip { display: none; }

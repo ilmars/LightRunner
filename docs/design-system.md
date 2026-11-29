@@ -148,8 +148,9 @@ What the restyle fixed, from a read-through of all three pages before the work:
 
 The new operator page (`/live/`) has its own look, from the design talk of 25 Nov 2026 (Home A's style, toned down for
 a dark room; see the 25 Nov entries in [DECISIONS.md](DECISIONS.md)). It lives in `web/shared/theme.css` beside the
-design system above: a page takes it with `<body class="ds-stage">`, and its tokens are `--st-*`. Pages without the
-class (Patch, Settings, Timeline, Effects, the old operator page) keep the tokens above.
+design system above: a page takes it with `<body class="ds-stage">`, and its tokens are `--st-*`. Since 29 Nov 2026
+the `--ds-*` tokens above carry the same palette (near-black, a faint light tint for picked, Inter Tight), so Patch,
+Settings, Timeline, Effects and the old operator page look like the Live page; their navy glass values are gone.
 
 - **Ground and surfaces:** near-black `--st-bg`, flat panels `--st-panel`, tiles `--st-tile`, with a faint white edge
   (`--st-edge`, `--st-edge-hi`). No glass, no navy.

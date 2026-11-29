@@ -1872,8 +1872,8 @@ $('planAdd').addEventListener('submit', (ev) => {
 
 const front = $('front');
 const frontCtx = front.getContext('2d');
-/** Every light a soft warm white, the selected ones in the plan's blue: each beam can be found on the plan. */
-const FRONT_LIT = [200, 186, 168], FRONT_SELECTED = [67, 137, 232];
+/** Every light a soft warm white, the selected ones a cool light grey (as picked on the plan): each beam can be found on the plan. */
+const FRONT_LIT = [200, 186, 168], FRONT_SELECTED = [190, 200, 220];
 /** Its height by the grip: from 124 px up to most of the window, never taller than 60 % of its width. */
 const FRONT_MIN_H = 124;
 let frontQueued = false;
