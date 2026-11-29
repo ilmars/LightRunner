@@ -257,7 +257,8 @@ export function touches(f, box, inSmoke = false) {
 
 /** What Patch offers for Hangs on, in the order of the select. */
 export const HANGS_CHOICES = [
-  { value: 'truss', label: 'Truss' },
+  { value: 'truss', label: 'Back truss' },
+  { value: 'front-truss', label: 'Front truss' },
   { value: 'wall', label: 'Back-wall floor' },
   { value: 'riser', label: 'Riser' },
   { value: 'stand', label: 'Stand' },

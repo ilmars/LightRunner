@@ -51,8 +51,12 @@ export type Profile = z.infer<typeof Profile>;
 export const FixtureShape = z.enum(['dot', 'beam', 'bar', 'outline', 'smoke']);
 export type FixtureShape = z.infer<typeof FixtureShape>;
 
-/** Where a fixture hangs, for the stage view from the audience: from the truss, on the floor at the back wall, on the riser, on a stand at the front, or upright at the side. */
-export const Hangs = z.enum(['truss', 'wall', 'riser', 'stand', 'side']);
+/**
+ * Where a fixture hangs, for the stage view from the audience: from the (back) truss, from the front truss, on the floor
+ * at the back wall, on the riser, on a stand at the front, or upright at the side. 'truss' is the back truss, so shows
+ * from before the front truss draw as they did.
+ */
+export const Hangs = z.enum(['truss', 'front-truss', 'wall', 'riser', 'stand', 'side']);
 export type Hangs = z.infer<typeof Hangs>;
 
 export const Fixture = z.object({

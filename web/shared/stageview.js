@@ -75,13 +75,14 @@ export function ledPoints(f) {
 
 // ---- Where a light hangs ----
 
-export const HANGS = ['truss', 'wall', 'riser', 'stand', 'side'];
+export const HANGS = ['truss', 'front-truss', 'wall', 'riser', 'stand', 'side'];
 
 /**
  * Where a light hangs: what Patch says, else a guess from the plan (so a show from before this setting still draws).
  * An outline is a riser strip; a beam hangs from the truss; smoke is at the back wall; an upright bar is at the
  * side; otherwise near the back (y < 0.3) or a bar between 0.3 and 0.6 is on the floor at the wall, near the
- * front (y > 0.75) is on a stand, and the rest hangs from the truss.
+ * front (y > 0.75) is on a stand, and the rest hangs from the truss. 'truss' is the back truss; the front truss is
+ * never guessed (only Patch says a light is on it).
  */
 export function hangsOf(f) {
   if (f.hangs) return f.hangs;
@@ -106,6 +107,7 @@ export function hangsOf(f) {
 // radius when the light's segments are far apart (closer segments make it wider so the pools join).
 const POOL = {
   truss: { dx: 0, dy: 0.066, r: 0.053, alpha: 0.42 }, // a little downstage of it, down through the haze
+  'front-truss': { dx: 0, dy: -0.04, r: 0.06, alpha: 0.42 }, // aimed back at the stage, a little upstage of it
   wall: { dx: 0, dy: 0.019, r: 0.028, alpha: 0.3 }, // hugs the wall it washes
   riser: { dx: 0, dy: 0.009, r: 0.072, alpha: 0.28 }, // glows round itself
   stand: { dx: 0, dy: -0.103, r: 0.094, alpha: 0.38 }, // thrown upstage, towards the back
@@ -152,12 +154,15 @@ export function poolOf(f, hangs, view = 'above') {
 // ---- From the audience ----
 
 /**
- * The stage seen from the front in a box of `w` by `h` pixels: the truss across the top, the back wall under it
- * down to the floor line, and the floor in front. `s` is the unit sizes are drawn in (1 at 640 by 300): it follows
- * the smaller side, so the picture fits any box.
+ * The stage seen from the front in a box of `w` by `h` pixels: the (back) truss across the top, the back wall under it
+ * down to the floor line, and the floor in front. The front truss (`frontTrussY`) is nearer the audience: drawn a
+ * little lower, over the top of the wall, and its lights' beams land further forward (`frontPoolY`, on the floor in
+ * front of the floor line). `s` is the unit sizes are drawn in (1 at 640 by 300): it follows the smaller side, so the
+ * picture fits any box.
  */
 export function frontScene(w, h) {
-  return { trussY: h * 0.11, wallTop: h * 0.16, floorY: h * 0.8, s: Math.min(w / 640, h / 300) };
+  const floorY = h * 0.8;
+  return { trussY: h * 0.11, frontTrussY: h * 0.22, wallTop: h * 0.16, floorY, frontPoolY: floorY + (h - floorY) * 0.35, s: Math.min(w / 640, h / 300) };
 }
 
 /** A light's length across the stage in pixels, as drawn from the audience; 0 when it is a lamp. */
@@ -172,11 +177,12 @@ function lengthOf(f, w) {
  * Where a light is drawn from the audience in a box of `w` by `h` pixels, by where it hangs: `x` (its middle, from
  * the plan's x), the body (`left`, `top`, `width`, `height`, with `length` its long side and `vertical` when it
  * stands upright), its `leds` (x, y and segment of each, in the housing), the `segments` (the middle of each, for
- * the beam or wash under it), `beamFrom` (a truss light's beam starts there), `beamTo` (a beam's x where it lands:
+ * the beam or wash under it), `beamFrom` (a truss light's beam starts there), `beamLands` (and the y where it meets
+ * the floor: further forward for the front truss), `beamTo` (a beam's x where it lands:
  * under the end of its cone on the plan, so one aimed sideways leans) and `pole` (a stand's pole), where they apply. Nothing is clamped to the box: whoever draws clips it.
  */
 export function frontPlacement(f, hangs, w, h) {
-  const { trussY, wallTop, floorY, s } = frontScene(w, h);
+  const { trussY, frontTrussY, wallTop, floorY, frontPoolY, s } = frontScene(w, h);
   const x = f.x * w;
   const own = lengthOf(f, w);
   const place = { hangs, x, vertical: false, left: 0, top: 0, width: 0, height: 0, length: 0 };
@@ -188,8 +194,12 @@ export function frontPlacement(f, hangs, w, h) {
     along = { x1: x, y1: place.top, x2: x, y2: place.top + length };
   } else {
     let height, top, min = 16 * s;
-    if (hangs === 'truss') {
-      height = 7 * s; top = trussY + 6 * s; place.beamFrom = top + height;
+    if (hangs === 'truss' || hangs === 'front-truss') {
+      // Under its truss; a front truss light is nearer, so a little bigger, and its beam lands further forward.
+      const front = hangs === 'front-truss';
+      height = (front ? 8 : 7) * s; top = (front ? frontTrussY + 7 * s : trussY + 6 * s); place.beamFrom = top + height;
+      place.beamLands = front ? frontPoolY : floorY;
+      if (front) min = 18 * s;
       if (shapeOf(f) === 'beam') place.beamTo = beamCone(f).tip.x * w;
     }
     else if (hangs === 'wall') { height = 7 * s; top = floorY - height; }

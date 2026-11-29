@@ -2,7 +2,7 @@
 
 import type { Point } from '../patch/plan.d.ts';
 
-export type Hangs = 'truss' | 'wall' | 'riser' | 'stand' | 'side';
+export type Hangs = 'truss' | 'front-truss' | 'wall' | 'riser' | 'stand' | 'side';
 
 /** A fixture as the layout gives it to the pages; anything missing may be null. `shape` is 'dot' | 'beam' | 'bar' | 'outline' | 'smoke', `hangs` one of Hangs. */
 export interface ViewFixture {
@@ -26,13 +26,14 @@ export function hangsOf(f: ViewFixture): Hangs;
 export interface Pool { spots: (Point & { segment: number })[]; r: number; squash: number; alpha: number }
 export function poolOf(f: ViewFixture, hangs: string, view?: 'above'): Pool;
 
-export function frontScene(w: number, h: number): { trussY: number; wallTop: number; floorY: number; s: number };
+export function frontScene(w: number, h: number): { trussY: number; frontTrussY: number; wallTop: number; floorY: number; frontPoolY: number; s: number };
 export interface FrontPlacement {
   hangs: Hangs; x: number; vertical: boolean;
   left: number; top: number; width: number; height: number; length: number;
   segments: (Point & { segment: number })[];
   leds: (Point & { segment: number })[];
   beamFrom?: number;
+  beamLands?: number;
   beamTo?: number;
   pole?: { from: number; to: number };
 }

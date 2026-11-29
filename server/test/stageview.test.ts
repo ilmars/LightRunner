@@ -147,7 +147,7 @@ test('a show from before the stage view still parses and draws: no LEDs, no Hang
     assert.equal(f.leds, null);
     assert.equal(f.hangs, null);
     assert.deepEqual(ledLayout(f.segments, f.leds ?? undefined), Array.from({ length: f.segments }, (_, k) => k), 'one LED per segment');
-    assert.ok(['truss', 'wall', 'riser', 'stand', 'side'].includes(hangsOf(f)));
+    assert.ok(['truss', 'wall', 'riser', 'stand', 'side'].includes(hangsOf(f)), 'never guessed onto the front truss');
   }
 });
 
@@ -158,7 +158,7 @@ test('LEDs and Hangs on are checked when a show is read', () => {
   for (const leds of [0, -1, 513, 2.5, '6']) assert.throws(() => parseShow(withProfile({ leds })), `leds ${leds}`);
   for (const leds of [1, 512]) assert.doesNotThrow(() => parseShow(withProfile({ leds })), `leds ${leds}`);
   for (const hangs of ['ceiling', '', 3]) assert.throws(() => parseShow(withFixture({ hangs })), `hangs ${hangs}`);
-  for (const hangs of ['truss', 'wall', 'riser', 'stand', 'side']) assert.doesNotThrow(() => parseShow(withFixture({ hangs })), hangs);
+  for (const hangs of ['truss', 'front-truss', 'wall', 'riser', 'stand', 'side']) assert.doesNotThrow(() => parseShow(withFixture({ hangs })), hangs);
 });
 
 test('a copy of a fixture type keeps its LEDs', () => {
@@ -302,6 +302,35 @@ test('the front scene scales with the box, and its parts stay in order and insid
   }
   const s = frontScene(640, 300);
   near(s.floorY, 240); near(s.wallTop, 48); near(s.trussY, 33); near(s.s, 1);
+});
+
+test('the front truss: nearer the audience than the back truss, its beams landing further forward', () => {
+  for (const [w, h] of [[300, 124], [640, 300], [1600, 700]]) {
+    const s = frontScene(w, h);
+    assert.ok(s.trussY < s.frontTrussY && s.frontTrussY < s.floorY, `${w}x${h}: drawn lower than the back truss`);
+    assert.ok(s.floorY < s.frontPoolY && s.frontPoolY < h, `${w}x${h}: lands in front of the floor line`);
+  }
+  const w = 640, h = 300, scene = frontScene(w, h);
+  const bar = { x: 0.39, y: 0.24, w: 0.093, h: 0.04, segments: 3, leds: 6 };
+  const back = frontPlacement(bar, 'truss', w, h);
+  const front = frontPlacement(bar, 'front-truss', w, h);
+  assert.equal(front.hangs, 'front-truss');
+  near(front.x, back.x, 'the same place across the stage');
+  near(front.length, back.length);
+  assert.ok(front.top > scene.frontTrussY && front.top > back.top + back.height, 'hangs under the front truss, below the back truss lights');
+  assert.ok(front.height >= back.height, 'nearer, so no smaller');
+  assert.equal(front.beamFrom, front.top + front.height);
+  near(front.beamLands!, scene.frontPoolY);
+  near(back.beamLands!, scene.floorY, 'the back truss still lands at the floor line');
+  assert.deepEqual(front.leds.map((l: any) => l.segment), [0, 0, 1, 1, 2, 2]);
+  front.leds.forEach((l: any) => near(l.y, front.top + front.height / 2, 'in the housing'));
+  // A beam on the front truss still leans to where its cone ends.
+  const beam = frontPlacement({ x: 0.3, y: 0.72, shape: 'beam', angle: 0, reach: 0.2, segments: 1 }, 'front-truss', w, h);
+  assert.ok(beam.beamTo! > beam.x);
+  // From above, its pool is thrown back towards the stage, not downstage like the back truss's.
+  const fromFront = poolOf({ x: 0.5, y: 0.6 }, 'front-truss', 'above');
+  const fromBack = poolOf({ x: 0.5, y: 0.6 }, 'truss', 'above');
+  assert.ok(fromFront.spots[0].y < 0.6 && fromBack.spots[0].y > 0.6);
 });
 
 test('from the audience: left to right from the plan, each place by where the light hangs', () => {
