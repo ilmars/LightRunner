@@ -137,7 +137,7 @@
         <!-- Save as a look: the stage (or the draft) as a new look on the pads, for the groups picked here. -->
         <div id="lookSheet" class="songs" role="dialog" aria-label="Save as a look" hidden>
           <div class="f-head">
-            <span class="title">Save as a look</span>
+            <span id="lkTitle" class="title">Save as a look</span>
             <span id="lkSub" class="sub"></span>
             <span class="grow"></span>
             <button id="lkClose" class="btn icon" type="button" aria-label="Close">×</button>
@@ -148,6 +148,14 @@
             <span class="caps">The groups it sets · tap one to leave it out</span>
             <div id="lkGroups" class="lk-groups"></div>
             <span class="grow"></span>
+            <!-- Changing a look (hold its pad): take the stage again, move it, remove it. -->
+            <div id="lkEdit" class="lk-edit" hidden>
+              <button id="lkStage" class="btn" type="button" aria-pressed="false">Take the colours from the stage</button>
+              <span class="grow"></span>
+              <button id="lkEarlier" class="btn" type="button">‹ Earlier</button>
+              <button id="lkLater" class="btn" type="button">Later ›</button>
+              <button id="lkRemove" class="btn" type="button">Remove</button>
+            </div>
             <button id="lkSave" class="btn next s-start" type="button">Save as a look</button>
           </div>
         </div>

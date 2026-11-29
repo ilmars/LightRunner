@@ -460,7 +460,7 @@ function renderPads() {
   for (const q of layout.quickLooks ?? []) {
     const sets = who === 'all' ? q.groups : q.groups.filter((g) => g === who);
     const on = sets.length > 0 && sets.every((g) => s.groups?.[g]?.preset === q.entries?.[groupIndex(g)]?.preset);
-    pads.push(`<button type="button" class="pad${on ? ' active' : ''}" data-look="${esc(q.id)}"${sets.length ? '' : ' disabled style="opacity:.35"'}>` +
+    pads.push(`<button type="button" class="pad${on ? ' active' : ''}" data-look="${esc(q.id)}"${sets.length ? '' : ' aria-disabled="true" style="opacity:.35"'}>` +
       `<span class="fill" style="${esc(lookFill(q))}"></span><i>Look</i><b>${esc(q.name)}</b></button>`);
   }
   // Effects from the library (the Effects page): the favourites; More shows the rest and the group's own effects.
@@ -530,7 +530,7 @@ function renderLightPads() {
 
 $('pads').addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
   if (b.dataset.lcolour) return send({ type: 'manual', targets: pickTargets(), colour: b.dataset.lcolour });
   if (b.dataset.loff) return send({ type: 'manual', targets: pickTargets(), intensity: 0 });
   if (b.dataset.lfull) return send({ type: 'manual', targets: pickTargets(), intensity: 1 });
@@ -2029,24 +2029,36 @@ $('tlStop').addEventListener('click', () => {
   socket.send(JSON.stringify({ type: 'timelineStop', id: tl.id, ref: ++ref }));
 });
 
-// ---- New look: the stage (the draft in Prepare) as a look on the pads ----
-// It starts with the groups that were changed (every group when none was); a tap leaves one out or puts it back.
+// ---- Looks: the stage (the draft in Prepare) as a new look on the pads, or a look changed ----
+// A new one starts with the groups that were changed (every group when none was); a tap leaves one out or puts it back.
+// Holding a look's pad opens it here to change: its name, its groups, its colours taken from the stage again, its place
+// on the pads, or remove it (a second tap to be sure).
 
-/** Open or not, and the groups it sets. */
-const lk = { open: false, groups: new Set() };
+/** Open or not, the groups it sets, the look being changed (null: a new one), Take from the stage, Remove asked once. */
+const lk = { open: false, groups: new Set(), edit: null, stage: false, armed: 0 };
+const editedLook = () => (lk.edit ? (layout?.quickLooks ?? []).find((q) => q.id === lk.edit) ?? null : null);
 
-function openLookSheet(open) {
+/** `look`: a quick look's id to change; none for a new look from the stage. */
+function openLookSheet(open, look = null) {
   lk.open = open;
   $('lookSheet').hidden = !open;
+  disarmRemove();
   if (open) {
     openSongs(false);
     openFaders(false);
-    const s = shown();
-    const changed = lightGroups().filter((g) => s?.groups?.[g.id]?.changed).map((g) => g.id);
-    lk.groups = new Set(changed.length ? changed : lightGroups().map((g) => g.id));
-    $('lkName').value = '';
-  } else if (document.activeElement === $('lkName')) {
-    $('lkName').blur();
+    const q = look ? (layout?.quickLooks ?? []).find((x) => x.id === look) ?? null : null;
+    lk.edit = q?.id ?? null;
+    lk.stage = false;
+    if (q) lk.groups = new Set(q.groups);
+    else {
+      const s = shown();
+      const changed = lightGroups().filter((g) => s?.groups?.[g.id]?.changed).map((g) => g.id);
+      lk.groups = new Set(changed.length ? changed : lightGroups().map((g) => g.id));
+    }
+    $('lkName').value = q ? q.name : '';
+  } else {
+    lk.edit = null;
+    if (document.activeElement === $('lkName')) $('lkName').blur();
   }
   renderLookSheet();
 }
@@ -2059,18 +2071,43 @@ function newLookName() {
   return `Look ${n}`;
 }
 
+/** Groups picked in the sheet that the look being changed doesn't set yet: they need the stage's colours. */
+const addedGroups = (q) => [...lk.groups].filter((g) => !q.groups.includes(g));
+
 function renderLookSheet() {
   if (!lk.open || !layout || !state) return;
   const s = shown();
-  $('lkSub').textContent = prep.on ? 'from the draft, as it is now' : 'from the stage, as it is now';
-  $('lkName').placeholder = newLookName();
+  const q = editedLook();
+  if (lk.edit && !q) return openLookSheet(false);
+  const from = prep.on ? 'the draft' : 'the stage';
+  const fromStage = !q || lk.stage || addedGroups(q).length > 0;
+  $('lkTitle').textContent = q ? `Change ${q.name}` : 'Save as a look';
+  $('lookSheet').setAttribute('aria-label', q ? `Change ${q.name}` : 'Save as a look');
+  $('lkSub').textContent = q ? (fromStage ? `colours from ${from}, as it is now` : 'keeps its colours') : `from ${from}, as it is now · hold a look's pad to change or remove it`;
+  $('lkName').placeholder = q ? q.name : newLookName();
   setHtml($('lkGroups'), lightGroups().map((g) => {
     const st = s?.groups?.[g.id];
     const on = lk.groups.has(g.id);
-    const what = st ? changeName(st, presetOf(g.id, st.preset)) : '';
+    const mine = q && q.groups.includes(g.id);
+    // What it gives the group: the stage's when taking from it (or for a group new to it), else the look's own.
+    const what = !on ? 'left out'
+      : mine && !lk.stage ? presetOf(g.id, q.entries?.[groupIndex(g.id)]?.preset)?.name ?? 'its own colour'
+      : st ? changeName(st, presetOf(g.id, st.preset)) : '';
     return `<button type="button" class="btn lk-group${on ? ' on' : ''}" data-group="${esc(g.id)}" aria-pressed="${on}">` +
-      `<span class="dot" style="background:${esc(groupColour(g.id, s))}"></span><span>${esc(g.name)}</span><small>${on ? esc(what) : 'left out'}</small></button>`;
+      `<span class="dot" style="background:${esc(groupColour(g.id, s))}"></span><span>${esc(g.name)}</span><small>${esc(what)}</small></button>`;
   }).join(''));
+  $('lkEdit').hidden = !q;
+  if (q) {
+    const added = addedGroups(q).length > 0;
+    $('lkStage').setAttribute('aria-pressed', String(lk.stage || added));
+    $('lkStage').disabled = added;
+    $('lkStage').title = added ? 'A group new to this look takes its colour from the stage' : '';
+    const same = (layout.quickLooks ?? []).filter((x) => x.tab === q.tab);
+    const at = same.findIndex((x) => x.id === q.id);
+    $('lkEarlier').disabled = at <= 0;
+    $('lkLater').disabled = at < 0 || at >= same.length - 1;
+  }
+  $('lkSave').textContent = q ? 'Save changes' : 'Save as a look';
   $('lkSave').disabled = lk.groups.size === 0;
 }
 $('lkGroups').addEventListener('click', (ev) => {
@@ -2079,15 +2116,69 @@ $('lkGroups').addEventListener('click', (ev) => {
   const g = b.dataset.group;
   if (lk.groups.has(g)) lk.groups.delete(g);
   else lk.groups.add(g);
+  disarmRemove();
   renderLookSheet();
 });
 $('lkClose').addEventListener('click', () => openLookSheet(false));
 $('lkName').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && !ev.isComposing) $('lkName').blur();
 });
+$('lkStage').addEventListener('click', () => {
+  lk.stage = !lk.stage;
+  renderLookSheet();
+});
+for (const [btn, step] of [['lkEarlier', -1], ['lkLater', 1]]) {
+  $(btn).addEventListener('click', () => {
+    const q = editedLook();
+    if (!q) return;
+    const at = (layout.quickLooks ?? []).filter((x) => x.tab === q.tab).findIndex((x) => x.id === q.id);
+    send({ type: 'moveQuickLook', look: q.id, to: at + step });
+  });
+}
+
+/** The Remove button says "Remove" again. */
+function disarmRemove() {
+  clearTimeout(lk.armed);
+  lk.armed = 0;
+  $('lkRemove').classList.remove('armed');
+  $('lkRemove').textContent = 'Remove';
+}
+// Remove asks twice: the first tap turns it to "Remove?", the second removes; a few seconds take the first one back.
+$('lkRemove').addEventListener('click', () => {
+  const q = editedLook();
+  if (!q) return;
+  if (!lk.armed) {
+    lk.armed = setTimeout(disarmRemove, 4000);
+    $('lkRemove').classList.add('armed');
+    $('lkRemove').textContent = 'Remove?';
+    return;
+  }
+  disarmRemove();
+  waitFor(send({ type: 'deleteQuickLook', look: q.id }), (msg) => {
+    if (msg.error) return;
+    toast(`Removed: ${q.name}`);
+    openLookSheet(false);
+  });
+});
+
 $('lkSave').addEventListener('click', () => {
   const groups = lightGroups().map((g) => g.id).filter((g) => lk.groups.has(g));
   if (!groups.length) return toast('Pick at least one group.');
+  const q = editedLook();
+  if (q) {
+    // Only what changed goes to the server.
+    const name = $('lkName').value.trim() || q.name;
+    const cmd = { type: 'editQuickLook', look: q.id };
+    if (name !== q.name) cmd.name = name;
+    if (groups.length !== q.groups.length || groups.some((g) => !q.groups.includes(g))) cmd.groups = groups;
+    if (lk.stage || addedGroups(q).length > 0) cmd.fromStage = true;
+    if (Object.keys(cmd).length === 2) return openLookSheet(false);
+    return waitFor(send(cmd), (msg) => {
+      if (msg.error) return;
+      toast(`Saved: ${name}`);
+      openLookSheet(false);
+    });
+  }
   const name = $('lkName').value.trim() || newLookName();
   const s = shown();
   // On the old page's Quick looks it goes on the Effects tab when it runs an effect, else Colours.
@@ -2103,6 +2194,40 @@ document.addEventListener('pointerdown', (ev) => {
   if (ev.target.closest('#lookSheet, #pads')) return;
   openLookSheet(false);
 }, true);
+
+// Holding a look's pad (half a second, without moving) opens it to change; the tap that ends the hold does nothing.
+let lookHoldTimer = 0;
+let swallowClick = false;
+$('pads').addEventListener('pointerdown', (ev) => {
+  swallowClick = false;
+  const b = ev.target.closest('[data-look]');
+  if (!b) return;
+  const x = ev.clientX, y = ev.clientY;
+  const done = () => {
+    clearTimeout(lookHoldTimer);
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', done);
+    window.removeEventListener('pointercancel', done);
+  };
+  const move = (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) done(); };
+  clearTimeout(lookHoldTimer);
+  lookHoldTimer = setTimeout(() => {
+    done();
+    swallowClick = true;
+    openLookSheet(true, b.dataset.look);
+  }, 500);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', done);
+  window.addEventListener('pointercancel', done);
+});
+$('pads').addEventListener('click', (ev) => {
+  if (!swallowClick) return;
+  swallowClick = false;
+  ev.stopImmediatePropagation();
+}, true);
+document.addEventListener('contextmenu', (ev) => {
+  if (ev.target instanceof Element && ev.target.closest('#pads [data-look]')) ev.preventDefault();
+});
 
 // ---- Top bar: Fade steps through the choices; Tap sets the tempo from the last few taps ----
 

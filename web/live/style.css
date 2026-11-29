@@ -711,6 +711,13 @@ body.prepare .steps .btn.here small { color: var(--st-violet); }
 .lk-group span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lk-group small { margin-left: auto; font-size: 11px; color: var(--st-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .lk-group:not(.on) .dot { opacity: 0.3; }
+.lk-edit { display: flex; gap: 6px; align-items: center; }
+.lk-edit[hidden] { display: none; }
+.lk-edit .btn { height: 48px; padding: 0 14px; }
+#lkStage[aria-pressed="true"] { background: var(--st-picked-fill); box-shadow: inset 0 0 0 1px var(--st-picked-edge); color: var(--st-text); }
+#lkRemove.armed { color: #f0a0a0; box-shadow: inset 0 0 0 1px rgba(240, 120, 120, 0.5); }
+/* Holding a look pad opens it for changing: no text selection or callout on the iPad. */
+.pad { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 
 @media (max-width: 599px) {
   .tl-text { display: none; }
