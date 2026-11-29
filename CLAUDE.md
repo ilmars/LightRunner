@@ -17,7 +17,7 @@ npm run jump-check                    # hours of random look changes; no fixture
 npm run timing-probe                  # frame timing on this machine (target ±3 ms of 25 ms)
 ```
 
-Pages: `/operator/` (volunteers, no login), `/patch/`, `/settings/` and `/timeline/` (programmer, PIN when one is set). The live show, state and backups are in `data/` (git-ignored); `shows/` holds show files kept in git.
+Pages: `/live/` (volunteers, no login; `/` and `/operator/` go there, the old page stays at `/operator/index.html` until Live does everything), `/patch/`, `/settings/` and `/timeline/` (programmer, PIN when one is set). The live show, state and backups are in `data/` (git-ignored); `shows/` holds show files kept in git.
 
 ## Layout
 

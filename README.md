@@ -168,12 +168,12 @@ Open http://localhost:8080/. The first start loads a small demo rig. At the venu
 
 | Page | Who | What |
 | --- | --- | --- |
-| `/operator/` | Volunteers (no login) | The iPad page, and the phone remote on a phone |
+| `/live/` | Volunteers (no login) | The iPad page; `/` and `/operator/` go here. The old page is at `/operator/index.html` for now |
 | `/patch/` | Programmer (PIN) | DMX map, fixture library and types, groups, stage plan |
 | `/settings/` | Programmer (PIN) | Outputs, Send DMX, Who to call, controller keys, backups and more |
 | `/timeline/` | Programmer (PIN) | Recordings with the lights laid out along them; Start, Stop, Prepare and Live |
 
-Patch, Settings and Timeline ask for the programmer PIN once one is set (Settings > Programmer PIN). On the iPad, open `/operator/`, add it to the home screen (it has its own icon and opens full screen; on Android use the top bar's **Full screen** button), and set Auto-Lock to Never so the screen stays on during the service. The Inter font and the icon are served by Light Runner itself, so the pages work with no internet.
+Patch, Settings and Timeline ask for the programmer PIN once one is set (Settings > Programmer PIN). On the iPad, open `/live/`, add it to the home screen (it has its own icon and opens full screen; on Android use the top bar's **Full screen** button), and set Auto-Lock to Never so the screen stays on during the service. The Inter font and the icon are served by Light Runner itself, so the pages work with no internet.
 
 | Setting | Default | What |
 | --- | --- | --- |

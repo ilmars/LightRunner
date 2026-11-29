@@ -1122,7 +1122,8 @@ test('the layout gives each item its entries, and the preview picture is served'
 test('the pages, the font and the icon are served with their types', () => withApp(async (app) => {
   const get = (path: string) => fetch(`http://127.0.0.1:${app.port}${path}`);
   const types: Record<string, string> = {
-    '/operator/': 'text/html; charset=utf-8',
+    '/live/': 'text/html; charset=utf-8',
+    '/operator/index.html': 'text/html; charset=utf-8',
     '/shared/theme.css': 'text/css; charset=utf-8',
     '/shared/fonts/inter-latin-wght-normal.woff2': 'font/woff2',
     '/shared/fonts/inter-latin-ext-wght-normal.woff2': 'font/woff2',
@@ -1139,11 +1140,17 @@ test('the pages, the font and the icon are served with their types', () => withA
     else await res.arrayBuffer();
   }
   // Every page loads the shared theme (where Inter is) and has the icon.
-  for (const page of ['/operator/', '/patch/', '/settings/']) {
+  for (const page of ['/live/', '/operator/index.html', '/patch/', '/settings/']) {
     const html = await (await get(page)).text();
     assert.match(html, /<link rel="stylesheet" href="\/shared\/theme\.css">/, page);
     assert.match(html, /<link rel="icon" href="\/shared\/icon-16\.svg" type="image\/svg\+xml">/, page);
     assert.match(html, /<link rel="apple-touch-icon" href="\/shared\/icon-180\.png">/, page);
+  }
+  // The volunteers' page is the Live page: the root and the old operator address go there.
+  for (const path of ['/', '/operator/', '/operator']) {
+    const res = await fetch(`http://127.0.0.1:${app.port}${path}`, { redirect: 'manual' });
+    assert.equal(res.status, 302, path);
+    assert.equal(res.headers.get('location'), '/live/', path);
   }
   const css = await (await get('/shared/theme.css')).text();
   assert.match(css, /--ds-font: 'Inter Tight', Inter, system-ui/);
@@ -1157,7 +1164,7 @@ test('the app manifest and the service worker are served, and every page links t
   assert.equal(res.headers.get('content-type'), 'application/manifest+json');
   const manifest = await res.json();
   assert.equal(manifest.name, 'Light Runner');
-  assert.equal(manifest.start_url, '/operator/');
+  assert.equal(manifest.start_url, '/live/');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
   const sizes = manifest.icons.map((i: any) => `${i.sizes}${i.purpose ? ' ' + i.purpose : ''}`);
@@ -1183,7 +1190,7 @@ test('the app manifest and the service worker are served, and every page links t
   assert.ok(shell.includes('/shared/pagetabs.js'), 'the page tabs, which the operator page loads');
   for (const file of shell) assert.equal((await get(file)).status, 200, file);
 
-  for (const page of ['/operator/', '/patch/', '/settings/']) {
+  for (const page of ['/live/', '/operator/index.html', '/patch/', '/settings/']) {
     const html = await (await get(page)).text();
     assert.ok(html.includes('<link rel="manifest" href="/manifest.webmanifest">'), page);
     assert.ok(html.includes('<script type="module" src="/shared/pwa.js"></script>'), page);

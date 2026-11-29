@@ -10,11 +10,12 @@
   <title>Light Runner · Live</title>
   <link rel="icon" href="/shared/icon-16.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/shared/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="/shared/theme.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="ds-stage">
-  <!-- The new operator page (25 Nov 2026 design, docs/user-stories.md). Built beside /operator/ until it does everything. -->
+  <!-- The operator page (25 Nov 2026 design, docs/user-stories.md); / and /operator/ come here. The old page stays at /operator/index.html until this one does everything. -->
   <div id="banner" class="banner" hidden>Connection lost. Lights keep running. Reconnecting…</div>
 
   <div class="page">
@@ -46,7 +47,9 @@
       <button id="arrangeBtn" class="btn icon arrange-btn" type="button" aria-label="Arrange panels" title="Arrange panels on this device">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2"/><rect x="17" y="3" width="4" height="11" rx="1.5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/></svg>
       </button>
-      <nav id="pageTabs" class="ds-pagetabs" data-page="operator" aria-label="Pages"></nav>
+      <!-- Full screen: only where the browser can do it and the page is not already an app (see /shared/fullscreen.js). -->
+      <button id="fsBtn" class="ds-iconbtn" type="button" aria-label="Full screen" title="Full screen" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg></button>
+      <nav id="pageTabs" class="ds-pagetabs" data-page="live" aria-label="Pages"></nav>
       <!-- While arranging: what to do, Simple or Full, Reset and Done. The lights don't change. -->
       <div id="arrBar" class="arr-bar" hidden>
         <div class="now"><span class="caps">Arranging · this device · the lights don't change</span><span class="arr-how">Drag a panel to move it, its corner to resize, double-tap to fill empty room</span></div>
@@ -300,5 +303,6 @@
   </div>
   <div id="toast" class="toast" hidden></div>
   <script type="module" src="app.js"></script>
+  <script type="module" src="/shared/pwa.js"></script>
 </body>
 </html>

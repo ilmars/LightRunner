@@ -1949,8 +1949,10 @@ export class App {
         return await this.api(req, res, url);
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method not allowed');
-      if (url.pathname === '/') {
-        res.writeHead(302, { location: '/operator/' }).end();
+      // The volunteers' page is the Live page (since 29 Nov 2026): the address and old bookmarks of the operator page
+      // go there. The old page stays at /operator/index.html until the Live page does everything it did.
+      if (url.pathname === '/' || url.pathname === '/operator/' || url.pathname === '/operator') {
+        res.writeHead(302, { location: '/live/' }).end();
         return;
       }
       await this.serveStatic(url.pathname, res);

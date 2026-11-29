@@ -13,6 +13,7 @@
 import { drawStagePicture } from '/shared/stagedraw.js';
 import { frontPlacement, hangsOf } from '/shared/stageview.js';
 import { setupPageTabs } from '/shared/pagetabs.js';
+import { setupFullscreen } from '/shared/fullscreen.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -45,6 +46,7 @@ const PREPARE_OFF = 'Prepare is off.';
 const shown = () => (prep.on ? prep.state ?? state : state);
 
 setupPageTabs($('pageTabs'));
+setupFullscreen($('fsBtn'));
 
 // ---- Connection: reconnect every 2 s ----
 

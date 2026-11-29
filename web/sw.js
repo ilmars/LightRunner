@@ -4,18 +4,18 @@
 // (the page then shows its own "Connection lost" banner). Only page files are touched: never /api/, the WebSocket
 // or anything else the server answers live. Raise the number in CACHE when this file's rules change; the old
 // cache is deleted when the new worker takes over.
-const CACHE = 'light-runner-pages-v5';
+const CACHE = 'light-runner-pages-v6';
 const PAGE_FILES = ['.html', '.js', '.css', '.svg', '.png', '.woff2', '.webmanifest', '.txt'];
 // Kept from the first visit, so the installed app still opens its page (and says the connection is lost).
 const SHELL = [
-  '/operator/', '/operator/app.js', '/operator/style.css',
+  '/live/', '/live/app.js', '/live/style.css',
   '/shared/theme.css', '/shared/stage.js', '/shared/stageview.js', '/shared/stagecard.js', '/shared/stagedraw.js', '/shared/press.js', '/shared/colour.js', '/shared/pwa.js', '/shared/fullscreen.js',
   '/shared/pagetabs.js', '/shared/names.js',
   '/shared/fonts/inter-latin-wght-normal.woff2', '/shared/icon.svg', '/shared/icon-16.svg', '/shared/icon-192.png',
   '/manifest.webmanifest',
 ];
 
-/** True for a page file of this server: a folder's page ("/operator/"), or a file of a page type. Not /api/, not /ws. */
+/** True for a page file of this server: a folder's page ("/live/"), or a file of a page type. Not /api/, not /ws. */
 function isPageFile(url) {
   if (url.origin !== self.location.origin) return false;
   const path = url.pathname;
@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request)
-        .then((hit) => hit ?? (request.mode === 'navigate' ? caches.match('/operator/') : undefined))
+        .then((hit) => hit ?? (request.mode === 'navigate' ? caches.match('/live/') : undefined))
         .then((hit) => hit ?? Response.error())),
   );
 });

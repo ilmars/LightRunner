@@ -12,8 +12,8 @@ test('the tabs link the five pages in order and mark only the open one', () => {
   const nav = { dataset: { page: 'settings' }, innerHTML: '' };
   setupPageTabs(nav);
   const links = [...nav.innerHTML.matchAll(/<a href="([^"]+)" aria-label="([^"]+)"[^>]*?( aria-current="page")?>/g)];
-  assert.deepEqual(links.map((m) => m[1]), ['/operator/', '/patch/', '/settings/', '/timeline/', '/effects/']);
-  assert.deepEqual(links.map((m) => m[2]), ['Operator', 'Patch', 'Settings', 'Timeline', 'Effects']);
+  assert.deepEqual(links.map((m) => m[1]), ['/live/', '/patch/', '/settings/', '/timeline/', '/effects/']);
+  assert.deepEqual(links.map((m) => m[2]), ['Live', 'Patch', 'Settings', 'Timeline', 'Effects']);
   assert.deepEqual(links.map((m) => Boolean(m[3])), [false, false, true, false, false]);
   assert.equal((nav.innerHTML.match(/<svg /g) ?? []).length, 5, 'an icon each');
 });

@@ -2,7 +2,7 @@
   "name": "Light Runner",
   "short_name": "Light Runner",
   "description": "Tap a look and the church lights follow. Made for the iPad, works on a phone too.",
-  "start_url": "/operator/",
+  "start_url": "/live/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
