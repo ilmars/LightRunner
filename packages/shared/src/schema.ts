@@ -51,8 +51,12 @@ export type Profile = z.infer<typeof Profile>;
 export const FixtureShape = z.enum(['dot', 'beam', 'bar', 'outline', 'dots', 'panel', 'smoke']);
 export type FixtureShape = z.infer<typeof FixtureShape>;
 
-/** Where a fixture hangs, for the stage view from the audience: from the truss, on the floor at the back wall, on the riser, on a stand at the front, or upright at the side. */
-export const Hangs = z.enum(['truss', 'wall', 'riser', 'stand', 'side']);
+/**
+ * Where a fixture hangs, for the stage view from the audience: from the (back) truss, from the front truss, on the floor
+ * at the back wall, on the riser, on a stand at the front, or upright at the side. 'truss' is the back truss, so shows
+ * from before the front truss draw as they did.
+ */
+export const Hangs = z.enum(['truss', 'front-truss', 'wall', 'riser', 'stand', 'side']);
 export type Hangs = z.infer<typeof Hangs>;
 
 export const Fixture = z.object({
@@ -140,7 +144,7 @@ export const StaticLayer = z.object({
 export type StaticLayer = z.infer<typeof StaticLayer>;
 
 /** The patterns an effect layer can run. Stripes holds still: its colours side by side along the line, each `parts` wide. */
-export const EffectKind = z.enum(['colourFade', 'wave', 'chase', 'sparkle', 'breathe', 'meteor', 'fill', 'yoyo', 'stripes']);
+export const EffectKind = z.enum(['colourFade', 'wave', 'chase', 'sparkle', 'breathe', 'meteor', 'fill', 'yoyo', 'stripes', 'grow']);
 export type EffectKind = z.infer<typeof EffectKind>;
 
 /** How long one cycle takes: in beats of the stage tempo, or free-running in seconds. */
@@ -171,6 +175,20 @@ export const EffectLayer = z.object({
   parts: z.array(z.number().int().min(1).max(20)).min(1).max(6).optional(),
 });
 export type EffectLayer = z.infer<typeof EffectLayer>;
+
+/**
+ * An effect in the show's library (the Effects page): built once, run on any group from the operator page. A favourite
+ * is on the operator page's pads; the rest are under More. `songColours`: it runs in the song's colour square's corners
+ * (the colours in `layer` are kept for when it doesn't).
+ */
+export const LibraryEffect = z.object({
+  id,
+  name: z.string().min(1).max(40),
+  favourite: z.boolean().default(false),
+  songColours: z.boolean().default(false),
+  layer: EffectLayer,
+});
+export type LibraryEffect = z.infer<typeof LibraryEffect>;
 
 /** The width of each stripe of an effect, one per colour: its `parts`, or 1 each when they don't match its colours. */
 export function stripeParts(l: Pick<EffectLayer, 'colours' | 'parts'>): number[] {
@@ -236,6 +254,13 @@ export const LookEntry = z.object({
 });
 export type LookEntry = z.infer<typeof LookEntry>;
 
+/** One corner of a colour square: a colour and the name the operator page shows for it. */
+export const SquareCorner = z.object({ name: z.string().max(40), colour: PaletteColour });
+export type SquareCorner = z.infer<typeof SquareCorner>;
+/** A colour square: four corners, top left, top right, bottom left, bottom right. A spot in it mixes them. */
+export const ColourSquare = z.array(SquareCorner).length(4);
+export type ColourSquare = z.infer<typeof ColourSquare>;
+
 export const Look = z.object({
   id,
   name: z.string(),
@@ -249,6 +274,8 @@ export const Look = z.object({
    * timeline is set to Loop. One that is no longer in the show is passed over.
    */
   timeline: id.optional(),
+  /** A song's own colour square on the operator page; absent: the show's (operator.square). */
+  square: ColourSquare.optional(),
 });
 export type Look = z.infer<typeof Look>;
 
@@ -337,6 +364,8 @@ export const OperatorLayout = z.object({
   service: PlannedService.optional(),
   /** Looks kept for items of loaded services (key from `rememberKey` to look id), so a song has its look again next week. */
   remembered: z.record(z.string().max(300), id).optional(),
+  /** The colour square for songs without their own; absent: the page makes one from the groups' colours. */
+  square: ColourSquare.optional(),
 });
 export type OperatorLayout = z.infer<typeof OperatorLayout>;
 
@@ -543,6 +572,8 @@ export const Show = z.object({
   settings: Settings.default({ output: { kind: 'artnet', host: '2.255.255.255' }, outputEnabled: true, frameRate: 40, gamma: 2.2 }),
   stage: StagePlan.default({ grid: 10 }),
   timelines: z.array(Timeline).default([]),
+  /** The effect library (the Effects page). */
+  effects: z.array(LibraryEffect).default([]),
 });
 export type Show = z.infer<typeof Show>;
 

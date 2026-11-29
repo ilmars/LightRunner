@@ -13,9 +13,9 @@ import { Worker } from 'node:worker_threads';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { z, ZodError } from 'zod';
 import {
-  BUILT_IN_PROFILES, builtInHitsOf, builtInMakers, builtInModes, searchBuiltIns, Command, OscSettings, PlanningSettings, StandardSongsSettings, applyStandardSettings, standardChoices, standardSettingsOf, contactOf, OutputRoute, OutputSettings, addColour, addEffect, addSong, deleteColour, editColour, editEffect, keepLitPresets, applyPicks, clearService, useStandardSongs, deleteItem, describeMode, diffShows, ensureBasicLights, ensureEffects, ensureGroupColours, ensureKept, ensurePlanning, ensureRunningOrder, isManualCommand, loadService, plannedCount, rememberKey,
+  BUILT_IN_PROFILES, builtInHitsOf, builtInMakers, builtInModes, searchBuiltIns, Command, OscSettings, PlanningSettings, StandardSongsSettings, applyStandardSettings, standardChoices, standardSettingsOf, contactOf, OutputRoute, OutputSettings, addColour, addEffect, addSong, deleteColour, editColour, setColourSquare, editEffect, keepLitPresets, applyPicks, clearService, useStandardSongs, deleteItem, describeMode, diffShows, ensureBasicLights, ensureEffects, ensureGroupColours, ensureKept, ensurePlanning, ensureRunningOrder, isManualCommand, loadService, plannedCount, rememberKey,
   applyQuickLookToItem, copyLookToItem, saveServiceItem, deleteQuickLook, editQuickLook, isBlindCommand, isEffectPreset, isSectionLook, isShowEdit, moveItem, moveQuickLook, oflToProfile, outputAddressProblem, parseShow, planRoutes, profileSegments, renameItem, saveItem, saveQuickLook, setItemGroup, setItemTempo, setItemTimeline, setKept, type OflFixture, type Pick, type PlannedService, type Scope,
-  BLACKOUT, LiveEffectLayer, TimelineMessage, commandFor, type TimelineEnded, type TimelineEndReason, lightGroups, nextItemId, stageIndexOf, type BlindCommand, type DeviceAction, type LiveState, type PresetPin, type RuntimeState, type Show, type ShowEdit, type StageCommand, Timeline,
+  BLACKOUT, LiveEffectLayer, TimelineMessage, commandFor, type TimelineEnded, type TimelineEndReason, lightGroups, nextItemId, stageIndexOf, type BlindCommand, type DeviceAction, type LiveState, type PresetPin, type RuntimeState, type Show, type ShowEdit, type StageCommand, LibraryEffect, Timeline,
   FADE_STEPS, KeyTarget, TapTempo, assignKey, bindingOf, clearKey, controllerOf, isApcMini, isLevelTarget, isOperatorKeyTarget, keepControllerKeys, keyOf, keyTargetProblem,
   pruneKeys, resetApcKeys, sameTarget, targetName, type ControlKey,
   drivenGroups, ensureSectionLook, saveSectionChange, sectionLookOf, type FollowStart, type LiveSlide, type SectionRef,
@@ -25,6 +25,7 @@ import { Sessions, clearedCookie, hashPin, isValidPin, sessionCookie, sessionTok
 import { BLIND_OFF, BLIND_PROBLEM, BlindSession, MAX_DRAFTS, TOO_MANY_DRAFTS } from './blind.ts';
 import { discoverArtNet } from './discovery.ts';
 import { NodeWatch } from './nodewatch.ts';
+import { Panels, deviceCookie, deviceId, newDeviceId } from './panels.ts';
 import { OflClient } from './ofl.ts';
 import { listenOsc, type OscServer } from './osc.ts';
 import { MidiDriver, type ApcStatus } from './controllers.ts';
@@ -256,6 +257,8 @@ export class App {
   private ready!: Promise<void>;
   /** The programmer's sessions, kept in the data folder so a restart (the Mac's, mid-service) doesn't log the Timeline page out. */
   private readonly sessions: Sessions;
+  /** Each device's panel layout on the Live page (Arrange). */
+  private readonly panels: Panels;
   private outputProblem: string | null = null;
   /** Every node-watch problem is another desk sending (no node missing). */
   private otherDeskOnly = false;
@@ -300,6 +303,7 @@ export class App {
     });
     this.recordings = new Recordings(opts.dataDir, { limit: opts.recordingLimit, total: opts.recordingsTotal, writer: opts.recordingWriter });
     this.sessions = new Sessions({ file: join(opts.dataDir, 'sessions.json'), pin: () => this.show?.settings.pinHash });
+    this.panels = new Panels(join(opts.dataDir, 'panels.json'));
   }
 
   get state(): LiveState | null {
@@ -836,7 +840,8 @@ export class App {
       for (const g of this.timelineGroups(live?.id)) driven.add(g);
     }
     const only = this.sectionGroups(look, driven);
-    const reply = await this.stageCommand({ type: 'quickLook', id: look, only });
+    // A pinned colour or effect carries on through the song's parts.
+    const reply = await this.stageCommand({ type: 'quickLook', id: look, only, keepPinned: true });
     if (reply.error) return reply.error;
     this.setStageSection({ ref: { song: ref.song, kind: ref.kind }, groups: only, fresh: false });
     return null;
@@ -907,7 +912,7 @@ export class App {
         driven = this.timelineGroups(this.prepareTimelines.get(tablet)?.id);
       }
       const only = this.sectionGroups(look, driven);
-      const error = session.apply({ type: 'quickLook', id: look, only }, now, smoke);
+      const error = session.apply({ type: 'quickLook', id: look, only, keepPinned: true }, now, smoke);
       if (error) return error;
       session.section = { ref: { song: ref.song, kind: ref.kind }, groups: only };
     } catch (err) {
@@ -1081,6 +1086,15 @@ export class App {
    * drafts or the devices, and with no new layout for the pages: none of them use timelines. The runners read
    * this.show's timelines on every tick.
    */
+  /** The Effects page's saves: like a timeline's (no Undo step), and the operator page hears of them at once. */
+  private effectsSave(effects: LibraryEffect[], backup = false): void {
+    const show: Show = { ...this.show, effects };
+    this.store.saveShow(show, { backup: backup || !this.operatorBackedUp });
+    this.show = show;
+    this.operatorBackedUp = true;
+    if (this.layout) this.refreshLayout();
+  }
+
   private timelinesSave(timelines: Timeline[], backup = false): void {
     // The operator page lists the timelines (Edit list's Timeline ▾): it hears of a new name, a Loop or a delete.
     const listed = (list: Timeline[]) => JSON.stringify(list.map((t) => [t.id, t.name, !!t.loop]));
@@ -1166,7 +1180,9 @@ export class App {
         if (!session) return done(BLIND_OFF);
         let stage: RuntimeState;
         try {
-          stage = session.engine.runtime();
+          // The draft's pins go too, none included: after Go the stage is the draft.
+          const drafted = session.engine.runtime();
+          stage = { ...drafted, pinned: drafted.pinned ?? [] };
         } catch (err) {
           return done(this.draftProblem(tablet, err));
         }
@@ -1324,6 +1340,7 @@ export class App {
       // Preview edits never look at the stage, so they are fine during Blackout.
       case 'itemGroup': next = setItemGroup(before, cmd.item, cmd); break;
       case 'itemTempo': next = setItemTempo(before, cmd.item, cmd.bpm); break;
+      case 'colourSquare': next = setColourSquare(before, cmd.item, cmd.corners); break;
       case 'itemTimeline': next = setItemTimeline(before, cmd.item, cmd.timeline); break;
       case 'itemQuickLook': next = applyQuickLookToItem(before, cmd.item, cmd.look); break;
       case 'itemCopyLook': next = copyLookToItem(before, cmd.item, cmd.from); break;
@@ -2135,6 +2152,7 @@ export class App {
       'PUT /api/controller', 'POST /api/keys/reset',
       'GET /api/recordings', 'POST /api/recordings', 'GET /api/recordings/file', 'DELETE /api/recordings',
       'PUT /api/timeline', 'DELETE /api/timeline',
+      'PUT /api/effect', 'DELETE /api/effect',
       'GET /api/planning', 'PUT /api/planning/login',
     ];
     if (!routes.includes(route)) return false;
@@ -2342,6 +2360,29 @@ export class App {
         // on its next tick.
         this.timelinesSave(timelines);
         json(res, 200, timeline);
+        return true;
+      }
+      case 'PUT /api/effect': {
+        // The Effects page saves one effect at a time: replaced by id, or added at the end.
+        const parsed = LibraryEffect.safeParse(await readJson(req));
+        if (!parsed.success) throw new HttpError(400, `That isn't an effect: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; ')}`);
+        const effect = { ...parsed.data, name: parsed.data.name.trim() };
+        if (!effect.name) throw new HttpError(400, 'Give the effect a name.');
+        if (this.show.effects.some((e) => e.id !== effect.id && e.name.toLowerCase() === effect.name.toLowerCase())) throw new HttpError(409, `There is already an effect called "${effect.name}".`);
+        const effects = [...this.show.effects];
+        const at = effects.findIndex((e) => e.id === effect.id);
+        if (at >= 0) effects[at] = effect;
+        else effects.push(effect);
+        this.effectsSave(effects);
+        json(res, 200, effect);
+        return true;
+      }
+      case 'DELETE /api/effect': {
+        const id = url.searchParams.get('id') ?? '';
+        if (!this.show.effects.some((e) => e.id === id)) throw new HttpError(404, 'There is no such effect.');
+        // Groups running it on stage carry on: what they run is their own copy.
+        this.effectsSave(this.show.effects.filter((e) => e.id !== id), true);
+        json(res, 200, { ok: true });
         return true;
       }
       case 'DELETE /api/timeline': {
@@ -2701,6 +2742,22 @@ export class App {
         return json(res, 200, this.layout);
       case 'GET /planning/services':
         return json(res, 200, await this.servicesList());
+      case 'GET /panels': {
+        // This device's panels on the Live page. A device seen for the first time gets its cookie here.
+        let id = deviceId(req);
+        if (!id) res.setHeader('set-cookie', deviceCookie((id = newDeviceId())));
+        return json(res, 200, this.panels.get(id));
+      }
+      case 'PUT /panels': {
+        let id = deviceId(req);
+        if (!id) res.setHeader('set-cookie', deviceCookie((id = newDeviceId())));
+        try {
+          return json(res, 200, this.panels.set(id, await readJson(req)));
+        } catch (err) {
+          if (err instanceof ZodError) throw new HttpError(400, err.issues[0]?.message ?? 'That layout does not fit the page.');
+          throw err;
+        }
+      }
       case 'GET /looks/:/visual': {
         // From this.show, so it always shows the latest edit.
         if (!this.show.looks.some((l) => l.id === parts[1])) throw new HttpError(404, `unknown look: ${parts[1]}`);

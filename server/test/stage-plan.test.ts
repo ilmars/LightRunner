@@ -276,8 +276,11 @@ test('a box selects every fixture it touches', () => {
 });
 
 test('Hangs on: what Patch offers, the guess it names, and taking a choice back', () => {
-  assert.deepEqual(HANGS_CHOICES.map((c) => c.value), ['truss', 'wall', 'riser', 'stand', 'side']);
+  assert.deepEqual(HANGS_CHOICES.map((c) => c.value), ['truss', 'front-truss', 'wall', 'riser', 'stand', 'side']);
   assert.equal(HANGS_CHOICES.find((c) => c.value === 'wall')?.label, 'Back-wall floor');
+  // The old 'truss' is the back truss; the front truss is a choice of its own.
+  assert.equal(HANGS_CHOICES.find((c) => c.value === 'truss')?.label, 'Back truss');
+  assert.equal(HANGS_CHOICES.find((c) => c.value === 'front-truss')?.label, 'Front truss');
   // The guess is the stage view's: near the back is the floor at the wall, near the front a stand, the middle the truss.
   assert.equal(guessHangs({ x: 0.5, y: 0.1 }), 'wall');
   assert.equal(guessHangs({ x: 0.5, y: 0.9 }), 'stand');
@@ -286,7 +289,10 @@ test('Hangs on: what Patch offers, the guess it names, and taking a choice back'
   assert.equal(guessHangs({ x: 0.9, y: 0.5, w: 0.0125, h: 0.48 }), 'side', 'an upright bar');
   assert.equal(guessHangs({ x: 0.5, y: 0.5 }, true), 'wall', 'smoke is at the back wall');
   assert.equal(guessHangs({ x: 0.5, y: 0.5, hangs: 'side' }), 'truss', 'the guess ignores what is stored');
-  const f: { x: number; y: number; hangs?: 'truss' | 'wall' | 'riser' | 'stand' | 'side' } = { x: 0.5, y: 0.5 };
+  const f: { x: number; y: number; hangs?: 'truss' | 'front-truss' | 'wall' | 'riser' | 'stand' | 'side' } = { x: 0.5, y: 0.5 };
+  setHangs(f, 'front-truss');
+  assert.equal(f.hangs, 'front-truss');
+  assert.equal(guessHangs(f), 'truss', 'the front truss is never guessed');
   setHangs(f, 'stand');
   assert.equal(f.hangs, 'stand');
   setHangs(f, '');

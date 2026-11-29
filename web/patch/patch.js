@@ -1931,7 +1931,7 @@ function frontFixtureAt(px, py) {
     let x = p.x, bottom = p.top + p.height;
     if (p.beamTo != null) {
       // Down the beam to the floor, leaning with it.
-      bottom = frontScene(w, h).floorY;
+      bottom = p.beamLands ?? frontScene(w, h).floorY;
       x = p.x + (p.beamTo - p.x) * Math.min(1, Math.max(0, (py - p.top) / (bottom - p.top)));
     }
     const d = Math.hypot(Math.max(0, Math.abs(px - x) - half), Math.max(0, p.top - py, py - bottom));

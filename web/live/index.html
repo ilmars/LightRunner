@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#0c0d11">
+  <title>Light Runner · Live</title>
+  <link rel="icon" href="/shared/icon-16.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/shared/icon-180.png">
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="ds-stage">
+  <!-- The new operator page (25 Nov 2026 design, docs/user-stories.md). Built beside /operator/ until it does everything. -->
+  <div id="banner" class="banner" hidden>Connection lost. Lights keep running. Reconnecting…</div>
+
+  <div class="page">
+    <!-- Top bar: what is on stage, then Fade, Tempo, Tap, Master, Live / Prepare and the pages. -->
+    <header class="bar top">
+      <div class="now">
+        <span id="nowLabel" class="caps">On stage</span>
+        <span id="nowName" class="now-name">—</span>
+      </div>
+      <!-- Only when something is wrong with the lights: tap for what it means and who to call. -->
+      <button id="problemPill" class="btn problem-pill" type="button" aria-expanded="false" aria-controls="problemBox" hidden><span class="p-dot">●</span><span id="problemLong" class="p-long"></span><span id="problemShort" class="p-short"></span></button>
+      <!-- A timeline running on the stage (started on the Timeline page, or with a song): its name, where it is, and Stop. -->
+      <div id="tlNote" class="tl-note" hidden>
+        <button id="tlStop" class="btn icon" type="button" aria-label="Stop the timeline" title="Stop the timeline (the lights stay as they are)">■</button>
+        <span class="tl-text"><b id="tlName"></b><span id="tlPos" class="sub"></span></span>
+      </div>
+      <span class="grow"></span>
+      <!-- Fade, Tempo (with Tap) and Master: in the top bar unless this device moved them (Arrange). -->
+      <span class="ctl" data-ctl="fade"><button id="fadeBtn" class="btn stack" type="button" title="Fade time for every change"><span class="caps">Fade</span><b id="fadeValue">Auto</b></button></span>
+      <span class="ctl" data-ctl="tempo"><button id="tempoBtn" class="btn stack" type="button" title="Stage tempo"><span class="caps">Tempo</span><b><span id="tempoValue">120</span> bpm</b></button>
+      <button id="tapBtn" class="btn" type="button" title="Tap along with the band">Tap</button></span>
+      <span class="ctl" data-ctl="master"><button id="masterBtn" class="btn stack" type="button" title="Master: opens the faders" aria-controls="faders"><span class="caps">Master</span><b id="masterValue">100 %</b></button></span>
+      <div class="seg" role="group" aria-label="Live or Prepare">
+        <button id="liveBtn" type="button" class="on" aria-pressed="true">Live</button>
+        <!-- A short hold peeks; about 1 s locks Prepare on; a tap turns it off. -->
+        <button id="prepBtn" type="button" class="prep" aria-pressed="false" title="Hold to peek; hold 1 s to keep Prepare on"><span class="hold"></span><svg class="lock" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Prepare</span></button>
+      </div>
+      <!-- Arrange: move, resize, hide and show the panels on this device (landscape only). -->
+      <button id="arrangeBtn" class="btn icon arrange-btn" type="button" aria-label="Arrange panels" title="Arrange panels on this device">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="11" rx="2"/><rect x="17" y="3" width="4" height="11" rx="1.5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/></svg>
+      </button>
+      <nav id="pageTabs" class="ds-pagetabs" data-page="operator" aria-label="Pages"></nav>
+      <!-- While arranging: what to do, Simple or Full, Reset and Done. The lights don't change. -->
+      <div id="arrBar" class="arr-bar" hidden>
+        <div class="now"><span class="caps">Arranging · this device · the lights don't change</span><span class="arr-how">Drag a panel to move it, its corner to resize, double-tap to fill empty room</span></div>
+        <span class="grow"></span>
+        <span class="sub">Layout</span>
+        <div id="arrUse" class="seg" role="radiogroup" aria-label="Layout">
+          <button type="button" data-use="simple" role="radio">Simple</button>
+          <button type="button" data-use="full" role="radio">Full</button>
+        </div>
+        <button id="arrReset" class="btn" type="button" title="Put this layout back as it came">Reset</button>
+        <button id="arrDone" class="btn next arr-done" type="button">Done</button>
+      </div>
+    </header>
+
+    <!-- Left: the stage as the audience sees it, your changes under it, then who the pads work on. -->
+    <section class="left">
+      <div class="panel stage-panel" data-panel="stage">
+        <div id="stageWrap" class="stage-wrap"><canvas id="stage" class="stage" aria-label="The stage"></canvas></div>
+        <!-- The song list: the service's order on the left, the picked song's parts and Start on the right. -->
+        <div id="songs" class="songs" role="dialog" aria-label="Song list" hidden>
+          <div class="f-head">
+            <button id="sBack" class="btn f-back" type="button" hidden>‹ Songs</button>
+            <span id="sTitle" class="title">Songs</span>
+            <span id="sSub" class="sub"></span>
+            <span class="grow"></span>
+            <!-- Load service: only while Planning is on in Settings. Edit list: names, order, new songs, a look or a timeline. -->
+            <button id="sLoad" class="btn" type="button" hidden>Load service</button>
+            <button id="sEdit" class="btn" type="button" aria-pressed="false">Edit list</button>
+            <button id="sClose" class="btn icon" type="button" aria-label="Close the song list">×</button>
+          </div>
+          <div id="sBody" class="s-body">
+            <div id="songList" class="s-list"></div>
+            <div class="s-pick">
+              <span id="sName" class="s-name">—</span>
+              <span id="sFacts" class="sub"></span>
+              <span class="caps">Parts · tap to jump</span>
+              <div id="sParts" class="s-parts"></div>
+              <span class="grow"></span>
+              <button id="sStart" class="btn next s-start" type="button" hidden></button>
+            </div>
+          </div>
+          <!-- Edit list: the running order on the left (＋ Add song at its end), the picked song's settings on the right. -->
+          <div id="eBody" class="s-body" hidden>
+            <div class="s-list">
+              <div id="eList" class="e-list"></div>
+              <button id="eAdd" class="s-row e-add" type="button"><span>＋ Add song</span><small id="eAddWhere"></small></button>
+            </div>
+            <div id="ePick" class="s-pick">
+              <span id="eFixed" class="sub" hidden></span>
+              <div id="eFields" class="e-fields">
+                <label class="caps" for="eName">Name</label>
+                <label class="menu-field e-name"><input id="eName" type="text" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+                <div class="e-row">
+                  <button id="eUp" class="btn" type="button">↑ Up</button>
+                  <button id="eDown" class="btn" type="button">↓ Down</button>
+                  <span class="grow"></span>
+                  <button id="eKeep" class="btn" type="button" aria-pressed="false" title="A kept song stays when a service is loaded">Keep</button>
+                </div>
+                <label class="caps" for="eLook">Look · take another look's colours</label>
+                <select id="eLook" class="e-select"></select>
+                <label class="caps" for="eTimeline" id="eTlLabel">Timeline · starts with the song, lights only</label>
+                <select id="eTimeline" class="e-select"></select>
+                <span class="grow"></span>
+                <button id="eDelete" class="btn e-delete" type="button">Delete</button>
+              </div>
+            </div>
+          </div>
+          <!-- Load service: the planned services, nearest first; the picked one goes into the list (Undo takes it back). -->
+          <div id="lBody" class="s-body" hidden>
+            <div id="lList" class="s-list"></div>
+            <div class="s-pick">
+              <span id="lName" class="s-name">—</span>
+              <span id="lFacts" class="sub"></span>
+              <p id="lProblem" class="sub l-problem" role="status" hidden></p>
+              <span class="grow"></span>
+              <div id="lClear" class="e-row l-ask" hidden>
+                <button id="lClearOpen" class="btn" type="button">Take the service off the list</button>
+                <span id="lClearAsk" class="e-row" hidden><span class="sub">Only kept songs stay.</span><button id="lClearNo" class="btn" type="button">No</button><button id="lClearYes" class="btn e-delete" type="button">Take it off</button></span>
+              </div>
+              <div class="e-row l-ask">
+                <button id="lStdOpen" class="btn" type="button">Song 1 to Song 5 instead</button>
+                <span id="lStdAsk" class="e-row" hidden><span class="sub">The service comes off.</span><button id="lStdNo" class="btn" type="button">No</button><button id="lStdYes" class="btn" type="button">Put them in</button></span>
+              </div>
+              <button id="lLoad" class="btn next s-start" type="button" disabled>Load</button>
+            </div>
+          </div>
+        </div>
+        <!-- Save as a look: the stage (or the draft) as a new look on the pads, for the groups picked here. -->
+        <div id="lookSheet" class="songs" role="dialog" aria-label="Save as a look" hidden>
+          <div class="f-head">
+            <span class="title">Save as a look</span>
+            <span id="lkSub" class="sub"></span>
+            <span class="grow"></span>
+            <button id="lkClose" class="btn icon" type="button" aria-label="Close">×</button>
+          </div>
+          <div class="lk-body">
+            <label class="caps" for="lkName">Name</label>
+            <label class="menu-field"><input id="lkName" type="text" maxlength="40" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+            <span class="caps">The groups it sets · tap one to leave it out</span>
+            <div id="lkGroups" class="lk-groups"></div>
+            <span class="grow"></span>
+            <button id="lkSave" class="btn next s-start" type="button">Save as a look</button>
+          </div>
+        </div>
+        <!-- Faders: slide up over the lower part of the stage; a tap elsewhere closes them. -->
+        <div id="faders" class="faders" role="dialog" aria-label="Faders" hidden>
+          <div class="f-head">
+            <button id="fBack" class="btn f-back" type="button" hidden>‹ All groups</button>
+            <span id="fTitle" class="title">Faders</span>
+            <span id="fSub" class="sub"></span>
+            <span class="grow"></span>
+            <button id="fRelease" class="btn" type="button" hidden>Let go of all</button>
+            <button id="fClose" class="btn icon" type="button" aria-label="Close the faders">×</button>
+          </div>
+          <div id="faderRow" class="fader-row"></div>
+        </div>
+        <div class="changes">
+          <span class="caps">Your changes</span>
+          <span id="noChanges" class="sub">None. The stage is as the cue was saved.</span>
+          <div id="changes" class="chips"></div>
+          <span class="grow"></span>
+          <!-- Back to saved: every group back to what the step gives it. -->
+          <button id="backAll" class="btn" type="button" hidden>Back to saved</button>
+          <!-- Keep the changes in the step on stage (in Prepare, the step being prepared); hold, so a stray tap never changes
+               the show. With a part of a song on, Save keeps them for the part, and Whole song for every part. -->
+          <button id="saveSong" class="btn save" type="button" hidden><span class="hold"></span><span>Whole song</span><small>hold</small></button>
+          <button id="saveBtn" class="btn save" type="button" hidden><span class="hold"></span><span id="saveText">Save</span><small>hold</small></button>
+        </div>
+      </div>
+      <div class="panel who" data-panel="who">
+        <div id="who" class="who-list" role="radiogroup" aria-label="Who the pads work on"></div>
+        <button id="fadersBtn" class="btn icon" type="button" aria-label="Faders" title="Faders" aria-expanded="false" aria-controls="faders">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 4v16M12 4v16M18 4v16"/><path d="M4 14h4M10 8h4M16 12h4"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Right: the pads and the song's colour square. -->
+    <section class="right">
+      <div class="panel pads-panel" data-panel="pads">
+        <div class="head pads-head">
+          <span class="title">Pads</span><span id="padsFor" class="sub">for all lights</span>
+          <span class="grow"></span>
+          <!-- How long a colour or effect started from here lasts: until the next cue, pinned, or a few beats. -->
+          <!-- Speed: one round of the running effect every 1 to 16 beats, on the picked groups. Its colours and pattern carry on. -->
+          <span class="how-wrap"><span class="caps how-label">Speed</span>
+          <div id="padSpeed" class="seg small" role="radiogroup" aria-label="Speed: beats for one round of the running effect"></div>
+          <span class="caps how-label">beats</span></span>
+        </div>
+        <!-- While the picked group runs an effect: Pin, Freeze and Stop (its speed is at the top of the pads). -->
+        <div id="fxBar" class="fx-bar idle">
+          <div class="fx-name"><span id="fxName" class="title"></span><span id="fxNote" class="sub"></span></div>
+          <button id="fxPin" class="btn" type="button" aria-pressed="false">Pin</button>
+          <button id="fxFreeze" class="btn" type="button" aria-pressed="false">Freeze</button>
+          <button id="fxStop" class="btn" type="button">Stop</button>
+        </div>
+        <div id="pads" class="pads"></div>
+      </div>
+      <div class="panel colour-panel" data-panel="colour">
+        <div class="head colour-head">
+          <span class="title">Colour</span><span id="squareFor" class="sub">tap for all lights</span>
+          <span class="grow"></span>
+          <!-- Type an exact value: kelvin on the warm-to-cool strip, a colour code (#rrggbb) on the square. Enter sends it. -->
+          <button id="sqEdit" class="btn icon sq-editbtn" type="button" aria-pressed="false" title="Change the corner colours" aria-label="Change the corner colours">✎</button>
+          <label class="cin"><input id="colourIn" type="text" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="Exact colour"><span id="colourUnit"></span></label>
+        </div>
+        <button id="square" class="square" type="button" aria-label="Colour square: tap a spot to colour the picked lights">
+          <span id="cTL" class="corner tl"></span><span id="cTR" class="corner tr"></span>
+          <span id="cBL" class="corner bl"></span><span id="cBR" class="corner br"></span>
+          <span id="ticks" class="ticks" aria-hidden="true"></span>
+          <span id="puck" class="puck" hidden></span>
+          <span id="puckK" class="puck-k" hidden></span>
+        </button>
+        <!-- Changing the corners: tap a corner, pick a colour; for this song or every song; Save. -->
+        <div id="sqEditBar" class="sq-edit" hidden>
+          <div id="sqScope" class="seg small" role="radiogroup" aria-label="Whose square">
+            <button type="button" data-scope="song" id="sqSong">This song</button>
+            <button type="button" data-scope="show">Every song</button>
+          </div>
+          <button id="sqClear" class="btn" type="button" hidden>Use the show's</button>
+          <span class="grow"></span>
+          <button id="sqCancel" class="btn" type="button">Cancel</button>
+          <button id="sqSave" class="btn sq-save" type="button">Save</button>
+        </div>
+        <div id="sqPalette" class="sq-palette" role="dialog" aria-label="Pick a colour for the corner" hidden>
+          <div class="f-head"><span id="sqPalTitle" class="title"></span><span class="grow"></span><button id="sqPalClose" class="btn icon" type="button" aria-label="Close">×</button></div>
+          <div id="sqColours" class="sq-colours"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom: the song, its steps, Next (and what it changes) and Blackout. Always here. -->
+    <footer class="bar bottom">
+      <button id="songBtn" class="btn song" type="button" title="Song list" aria-expanded="false" aria-controls="songs">
+        <span id="songOf" class="caps">Song</span><b><span id="songName">—</span> ▾</b>
+      </button>
+      <div id="steps" class="steps"></div>
+      <!-- Prepare only: back to live (the draft is dropped), or Go (the draft fades onto the stage). -->
+      <button id="backLive" class="btn back" type="button" hidden>Back to live</button>
+      <button id="goBtn" class="btn next go" type="button" hidden>
+        <span class="caps">Go ▸ <span id="goName">—</span></span>
+        <span id="goWhat" class="next-what"></span>
+      </button>
+      <button id="next" class="btn next" type="button">
+        <span class="caps">Next ▸ <span id="nextName">—</span></span>
+        <span id="nextWhat" class="next-what"></span>
+      </button>
+      <button id="blackout" class="btn blackout" type="button"><span class="hold"></span><b>Blackout</b><small>hold 1 s</small></button>
+      <!-- While arranging: the hidden panels; a tap puts one back where there is room. -->
+      <div id="arrTray" class="arr-tray" hidden>
+        <div class="now"><span class="caps">Hidden panels</span><span class="sub">tap one to show it</span></div>
+        <div id="arrHidden" class="arr-hidden"></div>
+        <span class="grow"></span>
+        <span class="sub arr-note">The song, its steps, Next and Blackout always stay at the bottom.</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Fade: the fade for every change (Auto: each look's own). -->
+  <div id="fadeMenu" class="menu" role="menu" aria-label="Fade time" hidden>
+    <span class="caps">Fade for every change</span>
+    <div id="fadeChoices" class="menu-grid"></div>
+  </div>
+  <!-- Tempo: type it, or step it; Tap stays in the top bar. -->
+  <div id="tempoMenu" class="menu" role="dialog" aria-label="Tempo" hidden>
+    <span class="caps">Tempo</span>
+    <label class="menu-field"><input id="tempoField" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" enterkeyhint="done" autocomplete="off" aria-label="Tempo in beats per minute"><span>bpm</span></label>
+    <div class="menu-grid four">
+      <button type="button" data-step="half" aria-label="Half the tempo">÷2</button>
+      <button type="button" data-step="-1" aria-label="One beat per minute slower">−</button>
+      <button type="button" data-step="1" aria-label="One beat per minute faster">+</button>
+      <button type="button" data-step="double" aria-label="Double the tempo">×2</button>
+    </div>
+    <span id="tempoNote" class="sub">40 to 240 bpm. Effects count their speed in beats.</span>
+  </div>
+  <!-- What the problem pill means, who to call and what still works. -->
+  <div id="problemBox" class="menu problem-box" role="dialog" aria-labelledby="pbTitle" hidden>
+    <span id="pbTitle" class="title"></span>
+    <span id="pbText" class="pb-text"></span>
+    <div id="pbContact" class="pb-contact" hidden><span class="caps">Who to call</span><b id="pbContactText"></b></div>
+    <span class="sub">The stage picture keeps showing what the lights would do, so you can carry on with the songs.</span>
+    <button id="pbOk" class="btn" type="button">Got it</button>
+  </div>
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -495,9 +495,22 @@ function buildAbove(bg, fg, w, h, layout) {
   }
   bg.stroke();
 
+  // With a front truss in the show, both trusses are drawn faintly across the plan, each through the middle of the
+  // lights hung on it (a show with one truss looks as it did: the plan alone says where its lights are).
+  const hung = layout.fixtures.map((f) => hangsOf(f));
+  if (hung.includes('front-truss')) {
+    fg.save();
+    fg.globalAlpha = 0.55;
+    for (const which of ['truss', 'front-truss']) {
+      const ys = layout.fixtures.filter((_, k) => hung[k] === which).map((f) => f.y);
+      if (ys.length) drawTruss(fg, P({ x: 0, y: ys.reduce((a, b) => a + b, 0) / ys.length })[1], w, Math.min(s, 0.7), 1);
+    }
+    fg.restore();
+  }
+
   const items = layout.fixtures.map((f, k) => {
     const item = newItem(k, f);
-    const shape = shapeOf(f), hangs = hangsOf(f), n = segmentsOf(f);
+    const shape = shapeOf(f), hangs = hung[k], n = segmentsOf(f);
     if (shape === 'smoke') {
       const [x, y] = P(f);
       item.smoke = { x, y, r: Math.max(5, Math.min(9 * Math.max(1, s), h / 16)), groups: smokeGroups(layout, f) };
@@ -588,13 +601,35 @@ function buildAbove(bg, fg, w, h, layout) {
 // ---- From the audience ----
 
 // The order they are drawn in, from the back of the stage to the front: a riser stands in front of the wall's bars.
-const DEPTH = { wall: 0, riser: 1, truss: 2, side: 3, stand: 4 };
+const DEPTH = { wall: 0, riser: 1, truss: 2, side: 3, 'front-truss': 4, stand: 5 };
+
+/** A truss across the picture at `y`: two chords with a zigzag between them; `weight` makes a nearer one heavier. */
+function drawTruss(g, y, w, s, weight) {
+  const half = Math.max(2.5, 5 * s) * weight;
+  g.strokeStyle = TRUSS;
+  g.lineWidth = Math.max(1, 1.2 * s) * weight;
+  g.beginPath();
+  g.moveTo(0, y - half);
+  g.lineTo(w, y - half);
+  g.moveTo(0, y + half);
+  g.lineTo(w, y + half);
+  g.stroke();
+  g.lineWidth = Math.max(0.6, 0.8 * s) * weight;
+  g.beginPath();
+  const step = Math.max(5, 12 * s) * weight;
+  for (let x = 0; x < w; x += step) {
+    g.moveTo(x, y - half);
+    g.lineTo(x + step / 2, y + half);
+    g.lineTo(x + step, y - half);
+  }
+  g.stroke();
+}
 
 /** The segment of the lowest lamp or block on a face. */
 const lowest = (cells) => cells.reduce((a, c) => (c.y > a.y ? c : a)).segment;
 
 function buildFront(bg, fg, w, h, layout) {
-  const { trussY, wallTop, floorY, s } = frontScene(w, h);
+  const { trussY, frontTrussY, wallTop, floorY, s } = frontScene(w, h);
   const u = Math.max(0.35, s);
 
   // The room: the back wall under the truss down to the floor line, the floor in front.
@@ -607,28 +642,14 @@ function buildFront(bg, fg, w, h, layout) {
   floor.addColorStop(1, FLOOR_FAR);
   bg.fillStyle = floor;
   bg.fillRect(0, floorY, w, h - floorY);
-  // The truss: two chords with a zigzag between them.
-  const half = Math.max(2.5, 5 * s);
-  bg.strokeStyle = TRUSS;
-  bg.lineWidth = Math.max(1, 1.2 * s);
-  bg.beginPath();
-  bg.moveTo(0, trussY - half);
-  bg.lineTo(w, trussY - half);
-  bg.moveTo(0, trussY + half);
-  bg.lineTo(w, trussY + half);
-  bg.stroke();
-  bg.lineWidth = Math.max(0.6, 0.8 * s);
-  bg.beginPath();
-  const step = Math.max(5, 12 * s);
-  for (let x = 0; x < w; x += step) {
-    bg.moveTo(x, trussY - half);
-    bg.lineTo(x + step / 2, trussY + half);
-    bg.lineTo(x + step, trussY - half);
-  }
-  bg.stroke();
+  // The (back) truss across the top.
+  drawTruss(bg, trussY, w, s, 1);
 
   const order = layout.fixtures.map((f, k) => ({ f, k, hangs: hangsOf(f) }));
   order.sort((a, b) => DEPTH[a.hangs] - DEPTH[b.hangs] || a.k - b.k);
+  // The front truss, only when a light hangs on it (a show without one looks as it did): nearer, so a little heavier,
+  // and in front of the wall and its washes (it is drawn with the housings, before its own lights).
+  if (order.some((o) => o.hangs === 'front-truss')) drawTruss(fg, frontTrussY, w, s, 1.25);
   return order.map(({ f, k, hangs }) => {
     const item = newItem(k, f);
     const shape = shapeOf(f), n = segmentsOf(f);
@@ -649,9 +670,10 @@ function buildFront(bg, fg, w, h, layout) {
     const spacing = place.length / n;
     const midY = place.top + place.height / 2;
 
-    if (hangs === 'truss') {
-      // Down through the haze from under the truss, a pool where it lands.
+    if (hangs === 'truss' || hangs === 'front-truss') {
+      // Down through the haze from under its truss, a pool where it lands (a front truss light's further forward).
       let from = place.beamFrom ?? place.top + place.height;
+      const lands = place.beamLands ?? floorY;
       if (lamp) {
         const bw = 11 * u, bh = 8 * u;
         box(fg, place.x - bw / 2, place.top, bw, bh, 2 * u);
@@ -670,9 +692,9 @@ function buildFront(bg, fg, w, h, layout) {
       // A beam aimed sideways on the plan leans over to where its cone ends (its top stays under the light).
       const lean = (place.beamTo ?? place.x) - place.x;
       for (const seg of place.segments) {
-        item.over.push({ sprite: 'beam', x: seg.x - bw, y: from, w: 2 * bw, h: floorY - from, seg: seg.segment, a: BEAM, skew: lean / (floorY - from) });
+        item.over.push({ sprite: 'beam', x: seg.x - bw, y: from, w: 2 * bw, h: lands - from, seg: seg.segment, a: BEAM, skew: lean / (lands - from) });
         const px = bw * (shape === 'beam' ? 1.1 : 1.5), py = px * 0.22;
-        item.under.push({ sprite: 'round', x: seg.x + lean - px, y: floorY + 2 * u - py, w: 2 * px, h: 2 * py, seg: seg.segment, a: FLOOR_POOL });
+        item.under.push({ sprite: 'round', x: seg.x + lean - px, y: lands + 2 * u - py, w: 2 * px, h: 2 * py, seg: seg.segment, a: FLOOR_POOL });
       }
     } else if (hangs === 'wall') {
       // At the foot of the back wall, washing it upwards: a soft arch per segment, wide enough that they join.

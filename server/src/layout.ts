@@ -1,7 +1,7 @@
 // What the operator page needs to draw its buttons and mini visualiser.
 
 import { SAFE_LIGHT, SECTION_NAMES, canRecolour, findProfile, fixtureShape, groupIsWhiteOnly, groupLightType, groupSegments, keptOf, newSongLookOf, paletteEntryOf, placeOf, presetUsers, presetsUsingPaletteEntry, resolveColour, resolveEffect, sectionsOf, serviceRows } from '../../packages/shared/src/index.ts';
-import type { ChannelRole, FixtureShape, GroupKind, Hangs, LiveEffectLayer, Palette, PaletteColour, Preset, QuickTab, SectionKind, ServiceRow, Show } from '../../packages/shared/src/index.ts';
+import type { ColourSquare, ChannelRole, FixtureShape, GroupKind, Hangs, LiveEffectLayer, Palette, PaletteColour, Preset, QuickTab, SectionKind, ServiceRow, Show } from '../../packages/shared/src/index.ts';
 import { planChannels } from '../../packages/engine/src/index.ts';
 import { keyLabel, keyPlace, keyShort } from './keynames.ts';
 
@@ -14,6 +14,8 @@ export interface OperatorLook {
   tempo: number | null;
   /** The timeline the song starts with it (an id in the layout's `timelines`), or null. */
   timeline: string | null;
+  /** The song's own colour square, or null (it uses the layout's `square`). */
+  square: ColourSquare | null;
   /** Colour this look gives each operator group (same order as `groups`); null = left alone (always for smoke groups). */
   colours: (string | null)[];
   /** Level this look gives each operator group (same order as `groups`); null = no level of its own (always for smoke groups). */
@@ -41,6 +43,11 @@ export interface OperatorGroup {
   kind: GroupKind;
   /** True when no fixture in the group can make colour, so the colour picker has nothing to do. */
   whiteOnly: boolean;
+  /**
+   * The colour temperatures the group's lights can make (their CCT channels' range, widest of them), for the warm-to-cool
+   * strip's numbers; null when none of its lights has a CCT channel.
+   */
+  kelvin: { min: number; max: number } | null;
   /** The group's light type (`groupLightType`: its colour channels, "red,green,blue" for RGB), null with no lights yet. Groups of one type share new colours. */
   lightType: string | null;
   /** Which extra channels some fixture in the group has, for the White, Amber and UV sliders. */
@@ -124,6 +131,10 @@ export interface OperatorLayout {
   quickLooks: (OperatorLook & { tab: QuickTab; groups: string[] })[];
   /** Id of the safe look (Basic lights), or null when the show has none. */
   basicLights: string | null;
+  /** The show's colour square for songs without their own, or null (the page makes one from the groups' colours). */
+  square: ColourSquare | null;
+  /** The effect library, colours as plain colours: favourites go on the pads, the rest under More. */
+  effects: { id: string; name: string; favourite: boolean; songColours: boolean; layer: LiveEffectLayer }[];
   /** The kept rows (a load never replaces them), Basic lights left out: it always stays. */
   kept: string[];
   /** Running-order items Next passes over: the kept rows while Planning is on and a service is loaded. */
@@ -188,6 +199,21 @@ export interface KeyName {
   name: string;
 }
 
+/** The widest colour-temperature range of the CCT channels of these fixtures (2700–6500 K where a channel doesn't say), or null. */
+function kelvinRange(show: Show, fixtures: readonly string[]): { min: number; max: number } | null {
+  let min = Infinity, max = -Infinity;
+  for (const id of fixtures) {
+    const fixture = show.fixtures.find((f) => f.id === id);
+    const profile = fixture ? findProfile(show, fixture.profile) : undefined;
+    for (const ch of profile?.channels ?? []) {
+      if (ch.role !== 'cct') continue;
+      min = Math.min(min, ch.kelvin?.min ?? 2700);
+      max = Math.max(max, ch.kelvin?.max ?? 6500);
+    }
+  }
+  return min < max ? { min, max } : null;
+}
+
 /** The layout's `planning`: off is only `{ enabled: false }`. */
 function planningOf(show: Show): NonNullable<OperatorLayout['planning']> {
   if (!show.settings.planning?.enabled) return { enabled: false };
@@ -229,7 +255,7 @@ export function operatorLayout(show: Show, fixtureOrder: string[], midi = false,
       if (!entry || !preset) return null;
       return { preset: preset.id, name: preset.name, swatch: colours[k]!, light: presetLight(preset, palettes), effect: presetEffect(preset, palettes) };
     });
-    return [{ id: l.id, name: l.name, swatch: l.swatch ?? null, section: l.section ?? null, tempo: l.tempo ?? null, timeline: l.timeline && show.timelines.some((t) => t.id === l.timeline) ? l.timeline : null, colours, levels, entries }];
+    return [{ id: l.id, name: l.name, swatch: l.swatch ?? null, section: l.section ?? null, tempo: l.tempo ?? null, timeline: l.timeline && show.timelines.some((t) => t.id === l.timeline) ? l.timeline : null, square: l.square ?? null, colours, levels, entries }];
   };
 
   const hasRole = (fixtureId: string, roles: ChannelRole[]): boolean => {
@@ -255,6 +281,11 @@ export function operatorLayout(show: Show, fixtureOrder: string[], midi = false,
       ...l, tab: q.tab, groups: groupIds.filter((gid, k) => !smoke.has(gid) && l.entries[k] !== null),
     }))),
     basicLights: show.operator.safeLook ?? null,
+    square: show.operator.square ?? null,
+    effects: show.effects.map((e) => ({
+      id: e.id, name: e.name, favourite: e.favourite, songColours: e.songColours,
+      layer: resolveEffect(e.layer, palettes),
+    })),
     kept: keptOf(show),
     skip: planning && show.operator.service ? keptOf(show) : [],
     fromPlan: [...new Set((show.operator.service?.items ?? []).flatMap((i) => (i.look !== undefined && show.operator.runningOrder.includes(i.look) ? [i.look] : [])))],
@@ -273,7 +304,7 @@ export function operatorLayout(show: Show, fixtureOrder: string[], midi = false,
         }));
       const any = (roles: ChannelRole[]) => g.fixtures.some((f) => hasRole(f, roles));
       return [{
-        id: g.id, name: g.name, kind: g.kind, whiteOnly: groupIsWhiteOnly(show, g.id), lightType: groupLightType(show, g.id),
+        id: g.id, name: g.name, kind: g.kind, whiteOnly: groupIsWhiteOnly(show, g.id), kelvin: kelvinRange(show, g.fixtures), lightType: groupLightType(show, g.id),
         extras: { white: any(['white']), amber: any(['amber']), uv: any(['uv']) },
         segments: groupSegments(show, g.id),
         presets,
