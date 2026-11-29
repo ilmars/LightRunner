@@ -33,6 +33,14 @@ test('Panels: kept per device, read back after a restart, checked, and only the 
     assert.throws(() => b.set('a'.repeat(32), { use: 'full', full: { ...FULL, pads: { x: 10, y: 0, w: 4, h: 2 } }, simple: null }));
     assert.throws(() => b.set('a'.repeat(32), { use: 'full', full: { ...FULL, pads: { x: 7, y: 0, w: 4, h: 2 } }, simple: null }));
     assert.throws(() => b.set('a'.repeat(32), { use: 'full', full: { ...FULL, stage: null }, simple: null }), 'the stage always shows');
+    // Who in the top bar: its row is free for the others.
+    const docked = { ...FULL, who: 'top', stage: { x: 0, y: 0, w: 8, h: 8 } };
+    assert.deepEqual(b.set('a'.repeat(32), { use: 'full', full: docked, simple: null }).full, docked);
+    assert.throws(() => b.set('a'.repeat(32), { use: 'full', full: { ...FULL, pads: 'top' }, simple: null }), 'only Who docks');
+    // Fade, Tempo and Master: top, bottom or hidden.
+    const moved = { ...FULL, controls: { fade: 'bottom', tempo: 'hidden', master: 'top' } };
+    assert.deepEqual(b.set('a'.repeat(32), { use: 'full', full: moved, simple: null }).full, moved);
+    assert.throws(() => b.set('a'.repeat(32), { use: 'full', full: { ...FULL, controls: { fade: 'left', tempo: 'top', master: 'top' } }, simple: null }));
     for (let i = 0; i < DEVICES_KEPT + 5; i++) b.set(i.toString(16).padStart(32, '0'), DEFAULT_LAYOUT);
     assert.deepEqual(new Panels(file).get('a'.repeat(32)), DEFAULT_LAYOUT, 'the oldest device was let go');
     writeFileSync(file, '{ not json');

@@ -24,9 +24,17 @@ const Place = z
   .refine((p) => p.x + p.w <= COLUMNS && p.y + p.h <= ROWS, 'A panel must stay on the page.');
 export type Place = z.infer<typeof Place>;
 
-/** One arrangement: the stage always shows; who, pads and colour can be hidden. */
+/** One arrangement: the stage always shows; who, pads and colour can be hidden, and who can sit in the top bar. */
+/** Where Fade, Tempo (with Tap) and Master sit: the top bar (as built in), the bottom bar, or hidden. */
+const Spot = z.enum(['top', 'bottom', 'hidden']);
 const Arrangement = z
-  .object({ stage: Place, who: Place.nullable(), pads: Place.nullable(), colour: Place.nullable() })
+  .object({
+    stage: Place,
+    who: z.union([Place, z.literal('top')]).nullable(),
+    pads: Place.nullable(),
+    colour: Place.nullable(),
+    controls: z.object({ fade: Spot, tempo: Spot, master: Spot }).optional(),
+  })
   .refine((a) => !overlaps(a), 'Panels must not cover each other.');
 
 /** A device's panels: which arrangement it uses, and each one (null: the built-in one). */
@@ -39,8 +47,8 @@ export type PanelLayout = z.infer<typeof PanelLayout>;
 
 export const DEFAULT_LAYOUT: PanelLayout = { use: 'full', full: null, simple: null };
 
-function overlaps(a: Record<string, Place | null>): boolean {
-  const placed = Object.values(a).filter((p): p is Place => !!p);
+function overlaps(a: { stage: Place; who: Place | 'top' | null; pads: Place | null; colour: Place | null }): boolean {
+  const placed = [a.stage, a.who, a.pads, a.colour].filter((p): p is Place => !!p && p !== 'top');
   return placed.some((p, i) =>
     placed.slice(i + 1).some((q) => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h),
   );

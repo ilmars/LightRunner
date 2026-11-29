@@ -32,10 +32,11 @@
         <span class="tl-text"><b id="tlName"></b><span id="tlPos" class="sub"></span></span>
       </div>
       <span class="grow"></span>
-      <button id="fadeBtn" class="btn stack" type="button" title="Fade time for every change"><span class="caps">Fade</span><b id="fadeValue">Auto</b></button>
-      <button id="tempoBtn" class="btn stack" type="button" title="Stage tempo"><span class="caps">Tempo</span><b><span id="tempoValue">120</span> bpm</b></button>
-      <button id="tapBtn" class="btn" type="button" title="Tap along with the band">Tap</button>
-      <button id="masterBtn" class="btn stack" type="button" title="Master: opens the faders" aria-controls="faders"><span class="caps">Master</span><b id="masterValue">100 %</b></button>
+      <!-- Fade, Tempo (with Tap) and Master: in the top bar unless this device moved them (Arrange). -->
+      <span class="ctl" data-ctl="fade"><button id="fadeBtn" class="btn stack" type="button" title="Fade time for every change"><span class="caps">Fade</span><b id="fadeValue">Auto</b></button></span>
+      <span class="ctl" data-ctl="tempo"><button id="tempoBtn" class="btn stack" type="button" title="Stage tempo"><span class="caps">Tempo</span><b><span id="tempoValue">120</span> bpm</b></button>
+      <button id="tapBtn" class="btn" type="button" title="Tap along with the band">Tap</button></span>
+      <span class="ctl" data-ctl="master"><button id="masterBtn" class="btn stack" type="button" title="Master: opens the faders" aria-controls="faders"><span class="caps">Master</span><b id="masterValue">100 %</b></button></span>
       <div class="seg" role="group" aria-label="Live or Prepare">
         <button id="liveBtn" type="button" class="on" aria-pressed="true">Live</button>
         <!-- A short hold peeks; about 1 s locks Prepare on; a tap turns it off. -->
