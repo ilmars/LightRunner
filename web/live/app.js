@@ -2062,8 +2062,9 @@ $('tapBtn').addEventListener('click', () => {
 // ---- Arrange: this device's panels on a 12 × 8 grid (landscape only), kept on the server for the device ----
 // Two layouts, Full and Simple; each is the built-in one until it is changed. The stage always shows (it carries your
 // changes and Save, and the song list and faders open over it); Who, Pads and Colour can be hidden, and Who can sit in
-// the top bar. A panel goes wherever it is dropped: panels it covers a little shrink back from it, one it mostly covers
-// swaps places with it, and after each change the others grow into any room left empty.
+// the top bar. A panel dropped on another goes along its nearest edge (or swaps with it); panels in the way shrink back
+// or are pushed aside. Resizing moves the edge for every panel along it. Room left empty stays empty until a panel
+// next to it is double-tapped.
 
 const COLS = 12, ROWS = 8;
 const PANELS = {
@@ -2101,7 +2102,7 @@ const onPage = (p) => p.x >= 0 && p.y >= 0 && p.x + p.w <= COLS && p.y + p.h <= 
 /** Whether panel `k` can go at `p` in arrangement `a`: on the page, at least its smallest size, covering nothing. */
 function fits(a, k, p) {
   if (!onPage(p) || !bigEnough(k, p)) return false;
-  return Object.entries(a).every(([j, q]) => j === k || !onGrid(q) || apart(p, q));
+  return Object.keys(PANELS).every((j) => j === k || !onGrid(a[j]) || apart(p, a[j]));
 }
 
 /** Panel `j` at `q` shrunk back from `p` (the side that keeps the most of it), or null when it would be too small. */
@@ -2163,6 +2164,55 @@ function settle(a, k, old, fixed, depth = 0) {
   return true;
 }
 
+/**
+ * Moves the grid line at column `x0` to `x1` and the one at row `y0` to `y1`, for every panel along them (as between
+ * split panes): edges on the line move with it, so neighbours grow by what one gives up. Null when a panel would get
+ * smaller than it may be, or a line would leave the page. Lines step back towards where they were until it fits.
+ */
+function moveEdges(base, x0, x1, y0, y1) {
+  for (let xs = x1, ys = y1; ; ) {
+    const a = copyOf(base);
+    let ok = xs > 0 && xs <= COLS && ys > 0 && ys <= ROWS;
+    for (const n of Object.keys(PANELS)) {
+      const q = a[n];
+      if (!ok || !onGrid(q)) continue;
+      let left = q.x, right = q.x + q.w, top = q.y, bottom = q.y + q.h;
+      if (x0 < COLS) { if (right === x0) right = xs; if (left === x0) left = xs; }
+      if (y0 < ROWS) { if (bottom === y0) bottom = ys; if (top === y0) top = ys; }
+      a[n] = { x: left, y: top, w: right - left, h: bottom - top };
+      if (!bigEnough(n, a[n]) || !onPage(a[n])) ok = false;
+    }
+    if (ok && Object.keys(PANELS).every((n) => !onGrid(a[n]) || fits(a, n, a[n]))) return a;
+    if (xs === x0 && ys === y0) return null;
+    if (xs !== x0) xs += Math.sign(x0 - xs);
+    if (ys !== y0) ys += Math.sign(y0 - ys);
+  }
+}
+
+/**
+ * Where panel `k` goes when the finger is over another panel at grid point (cx, cy): along that panel's nearest edge,
+ * as wide (or as tall) as it, keeping k's own height (or width) where the other can spare it; else in its place (a
+ * swap). Null when the finger is over k itself or over nothing.
+ */
+function dropOn(base, k, cx, cy) {
+  const j = Object.keys(PANELS).find((n) => n !== k && onGrid(base[n]) &&
+    cx >= base[n].x && cx < base[n].x + base[n].w && cy >= base[n].y && cy < base[n].y + base[n].h);
+  if (!j) return null;
+  const q = base[j], f = base[k];
+  const [kw, kh] = PANELS[k].min, [jw, jh] = PANELS[j].min;
+  const fx = (cx - q.x) / q.w, fy = (cy - q.y) / q.h;
+  const edge = [['top', fy], ['bottom', 1 - fy], ['left', fx], ['right', 1 - fx]].sort((m, n) => m[1] - n[1])[0][0];
+  const ownH = onGrid(f) ? f.h : kh, ownW = onGrid(f) ? f.w : kw;
+  if (edge === 'top' || edge === 'bottom') {
+    const h = Math.max(kh, Math.min(ownH, q.h - jh));
+    if (q.h - h < jh || q.w < kw) return { ...q };
+    return { x: q.x, w: q.w, h, y: edge === 'top' ? q.y : q.y + q.h - h };
+  }
+  const w = Math.max(kw, Math.min(ownW, q.w - jw));
+  if (q.w - w < jw || q.h < kh) return { ...q };
+  return { y: q.y, h: q.h, w, x: edge === 'left' ? q.x : q.x + q.w - w };
+}
+
 /** `base` with panel `k` at `place` (a grid place, or 'top' for Who), the others out of its way; null when they can't be. */
 function resolve(base, k, place) {
   const a = copyOf(base);
@@ -2175,26 +2225,21 @@ function resolve(base, k, place) {
   return a;
 }
 
-/** Grows the panels into empty room, a step at a time each in turn (the stage first): taller first, then wider. */
-function fillRoom(a) {
-  const taller = (p) => [{ ...p, h: p.h + 1 }, { ...p, y: p.y - 1, h: p.h + 1 }];
-  const wider = (p) => [{ ...p, w: p.w + 1 }, { ...p, x: p.x - 1, w: p.w + 1 }];
-  for (const ways of [taller, wider]) {
-    for (let grew = true; grew; ) {
-      grew = false;
-      for (const k of ['stage', 'pads', 'colour', 'who']) {
-        if (!onGrid(a[k])) continue;
-        const c = ways(a[k]).find((c) => fits(a, k, c));
-        if (c) { a[k] = c; grew = true; }
-      }
-    }
+/** Panel `k` grown into the empty room around it (double-tap): taller first, then wider, as far as it goes. */
+function growInto(a, k) {
+  for (let grew = true; grew; ) {
+    grew = false;
+    const p = a[k];
+    const c = [{ ...p, h: p.h + 1 }, { ...p, y: p.y - 1, h: p.h + 1 }, { ...p, w: p.w + 1 }, { ...p, x: p.x - 1, w: p.w + 1 }]
+      .find((c) => fits(a, k, c));
+    if (c) { a[k] = c; grew = true; }
   }
   return a;
 }
 
-/** Makes `a` this device's arrangement now, fills empty room, shows it and keeps it. */
+/** Makes `a` this device's arrangement now, shows it and keeps it. */
 function commitArrangement(a) {
-  arr.layout[arr.layout.use] = fillRoom(a);
+  arr.layout[arr.layout.use] = a;
   placePanels();
   savePanels();
 }
@@ -2324,7 +2369,7 @@ function gridPitch() {
   const bottom = document.querySelector('.bottom').getBoundingClientRect();
   const gap = parseFloat(getComputedStyle(document.querySelector('.page')).rowGap) || 10;
   const height = bottom.top - top.bottom - 2 * gap;
-  return { col: (top.width + gap) / COLS, row: (height + gap) / ROWS, top: top.bottom + gap };
+  return { col: (top.width + gap) / COLS, row: (height + gap) / ROWS, top: top.bottom + gap, left: top.left };
 }
 
 // Dragging a cover moves its panel; dragging its corner resizes it. Both snap to the grid; the others make room as the
@@ -2332,6 +2377,8 @@ function gridPitch() {
 // the top bar sits there; dragged back down, it goes where the finger is.
 let drag = null;
 let ctlDrag = null;
+/** The last tap on a panel's cover, for double-tap. */
+let lastTap = null;
 /** Where a control dropped at y goes: the bar under the finger, else hidden. */
 function spotAt(y) {
   const top = document.querySelector('.top').getBoundingClientRect();
@@ -2349,6 +2396,15 @@ document.addEventListener('pointerdown', (ev) => {
     return;
   }
   const k = cover.dataset.cover;
+  const now = Date.now();
+  if (lastTap && lastTap.k === k && now - lastTap.at < 400 && onGrid(ownArrangement()[k])) {
+    lastTap = null;
+    const grown = growInto(copyOf(ownArrangement()), k);
+    if (JSON.stringify(grown) === JSON.stringify(ownArrangement())) toast('No empty room next to it.');
+    else commitArrangement(grown);
+    return;
+  }
+  lastTap = { k, at: now };
   const base = copyOf(ownArrangement());
   drag = { k, cover, size: !!ev.target.closest('[data-size]') && onGrid(base[k]), x0: ev.clientX, y0: ev.clientY, base, pitch: gridPitch() };
   cover.setPointerCapture(ev.pointerId);
@@ -2379,14 +2435,23 @@ document.addEventListener('pointermove', (ev) => {
   } else {
     const dx = Math.round((ev.clientX - drag.x0) / pitch.col);
     const dy = Math.round((ev.clientY - drag.y0) / pitch.row);
-    place = drag.size
-      ? { x: f.x, y: f.y, w: Math.min(COLS - f.x, f.w + dx), h: Math.min(ROWS - f.y, f.h + dy) }
-      : { x: Math.min(COLS - f.w, Math.max(0, f.x + dx)), y: Math.min(ROWS - f.h, Math.max(0, f.y + dy)), w: f.w, h: f.h };
+    if (drag.size) {
+      const next = moveEdges(base, f.x + f.w, f.x + f.w + dx, f.y + f.h, f.y + f.h + dy);
+      if (next && JSON.stringify(next) !== JSON.stringify(arr.preview ?? base)) {
+        arr.preview = next;
+        lastTap = null;
+        placePanels();
+      }
+      return;
+    }
+    place = dropOn(base, k, (ev.clientX - pitch.left) / pitch.col, (ev.clientY - pitch.top) / pitch.row) ??
+        { x: Math.min(COLS - f.w, Math.max(0, f.x + dx)), y: Math.min(ROWS - f.h, Math.max(0, f.y + dy)), w: f.w, h: f.h };
   }
   const next = resolve(base, k, place);
   document.querySelector('.top').classList.toggle('dock-here', place === 'top');
   if (!next || JSON.stringify(next) === JSON.stringify(arr.preview ?? base)) return;
   arr.preview = next;
+  lastTap = null;
   placePanels();
 });
 const endDrag = () => {

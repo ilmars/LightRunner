@@ -721,6 +721,9 @@ body.placed .page {
   grid-template-rows: 64px repeat(8, minmax(0, 1fr)) 100px;
 }
 body.placed .left, body.placed .right { display: contents; }
+/* The bars keep the first and last rows whatever the panels leave empty. */
+body.placed .top { grid-row: 1; }
+body.placed .bottom { grid-row: -2 / -1; }
 body.placed .panel[data-panel] { height: auto; flex: none; min-width: 0; }
 body.placed .panel.off { display: none; }
 @media (orientation: portrait), (max-width: 899px) { .arrange-btn { display: none; } }
