@@ -11,6 +11,7 @@
 // Save keeps the draft in the step being prepared; Go fades the draft onto the stage; Back to live drops it.
 
 import { drawStagePicture } from '/shared/stagedraw.js';
+import { frontPlacement, hangsOf } from '/shared/stageview.js';
 import { setupPageTabs } from '/shared/pagetabs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -351,6 +352,12 @@ function renderChanges() {
       (tag ? ` <span class="tag">· ${esc(tag)}</span>` : '') +
       (back ? `<button type="button" data-back="${esc(g.id)}" data-preset="${esc(back)}" aria-label="Back to the saved colour for ${esc(g.name)}">×</button>` : '') + '</span>');
   }
+  // Single lights held (always the real stage's): how many, and Let go of all.
+  const heldLights = new Set((state.held ?? []).map((h) => h.fixture));
+  if (heldLights.size && !prep.on) {
+    chips.push(`<span class="chip held"><i></i>${esc(plural(heldLights.size, 'single light'))} held` +
+      '<button type="button" data-letgo="1" aria-label="Let go of every single light">×</button></span>');
+  }
   // Flash is always the real stage's.
   for (const id of state.flashing ?? []) {
     const g = groupById(id);
@@ -376,21 +383,37 @@ const partOn = (s, item) => (s?.section && s.section.song === item.id ? s.sectio
 $('changes').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-back]');
   if (b) sendStage({ type: 'groupPreset', group: b.dataset.back, preset: b.dataset.preset });
+  if (ev.target.closest('button[data-letgo]')) send({ type: 'releaseAll' });
 });
 
 function renderWho() {
-  const all = `<button type="button" class="btn${who === 'all' ? ' on' : ''}" data-who="all" role="radio" aria-checked="${who === 'all'}"><span class="dot" style="background:#b8bcc6"></span><span>All</span></button>`;
+  const lights = lightsMode();
+  const chip = lights
+    ? `<button type="button" class="btn on lights-chip" data-who="lights" role="radio" aria-checked="true" title="Tap to clear the picked lights"><span class="dot held-dot"></span><span>${esc(plural(pickCount(), 'light'))}</span><b aria-hidden="true">×</b></button>`
+    : '';
+  const all = `<button type="button" class="btn${!lights && who === 'all' ? ' on' : ''}" data-who="all" role="radio" aria-checked="${!lights && who === 'all'}"><span class="dot" style="background:#b8bcc6"></span><span>All</span></button>`;
   const rest = lightGroups().map((g) =>
-    `<button type="button" class="btn${who === g.id ? ' on' : ''}" data-who="${esc(g.id)}" role="radio" aria-checked="${who === g.id}" title="${esc(g.name)}"><span class="dot" style="background:${esc(groupColour(g.id))}"></span><span>${esc(shortName(g.name))}</span></button>`);
-  setHtml($('who'), all + rest.join(''));
+    `<button type="button" class="btn${!lights && who === g.id ? ' on' : ''}" data-who="${esc(g.id)}" role="radio" aria-checked="${!lights && who === g.id}" title="${esc(g.name)}"><span class="dot" style="background:${esc(groupColour(g.id))}"></span><span>${esc(shortName(g.name))}</span></button>`);
+  setHtml($('who'), chip + all + rest.join(''));
 }
 $('who').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-who]');
   if (!b) return;
-  who = b.dataset.who;
+  clearPicks();
+  if (b.dataset.who !== 'lights') who = b.dataset.who;
   puck = null;
   render();
 });
+
+/** Picks a light, or unpicks it (and its segments). */
+function togglePick(id) {
+  if (picked.has(id)) picked.delete(id);
+  else picked.add(id);
+  if (segs.fixture === id) { segs.fixture = null; segs.picked.clear(); }
+  puck = null;
+  render();
+  drawStage();
+}
 
 /** A look pad's colours, as a soft gradient of the colours it gives (back to front). */
 function lookFill(look) {
@@ -428,7 +451,8 @@ function runLibraryEffect(id) {
 
 function renderPads() {
   const s = shown();
-  $('padsFor').textContent = `for ${whoName()}`;
+  $('padsFor').textContent = `for ${lightsMode() ? squareWho() : whoName()}`;
+  if (lightsMode()) return renderLightPads();
   renderSpeed(s);
   renderFxBar(s);
   const pads = [];
@@ -469,9 +493,31 @@ function renderPads() {
   pads.push(`<button type="button" class="pad hold${down ? ' down' : ''}" data-flash="1"><span class="fill" style="background:#ffffff"></span><i>Hold · live</i><b>Flash</b></button>`);
   setHtml($('pads'), pads.join(''));
 }
+/** The pads while single lights are picked: their groups' colours (a tap holds them at it), Off and Let go. */
+function renderLightPads() {
+  const groups = [...new Set([...picked, segs.fixture].filter(Boolean).map((id) => groupOfFixture(id)?.id).filter(Boolean))];
+  const seen = new Set();
+  const pads = [];
+  for (const gid of groups) {
+    for (const p of groupById(gid)?.presets ?? []) {
+      if (p.effect || !p.colour || seen.has(p.colour)) continue;
+      seen.add(p.colour);
+      pads.push(`<button type="button" class="pad" data-lcolour="${esc(p.colour)}"><span class="fill" style="background:${esc(p.swatch ?? p.colour)}"></span><i>Colour</i><b>${esc(p.name)}</b></button>`);
+    }
+  }
+  pads.push('<button type="button" class="pad more" data-loff="1"><i>Level</i><b>Off</b></button>');
+  const heldPicked = pickTargets().some((t) => (state?.held ?? []).some((h) => h.fixture === t.fixture && (t.segment === undefined || h.segment === t.segment)));
+  pads.push(`<button type="button" class="pad more" data-lgo="1"${heldPicked ? '' : ' disabled style="opacity:.35"'}><i>Back to the group</i><b>Let go</b></button>`);
+  $('pads').classList.remove('all');
+  setHtml($('pads'), pads.join(''));
+}
+
 $('pads').addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
   if (!b || b.disabled) return;
+  if (b.dataset.lcolour) return send({ type: 'manual', targets: pickTargets(), colour: b.dataset.lcolour });
+  if (b.dataset.loff) return send({ type: 'manual', targets: pickTargets(), intensity: 0 });
+  if (b.dataset.lgo) return send({ type: 'release', targets: pickTargets(), releaseSegments: true });
   if (b.dataset.look) sendStage({ type: 'quickLook', id: b.dataset.look, ...(who === 'all' ? {} : { only: [who] }) });
   else if (b.dataset.preset) sendStage({ type: 'groupPreset', group: who, preset: b.dataset.preset, ...lastsNow() });
   else if (b.dataset.lib) runLibraryEffect(b.dataset.lib);
@@ -635,7 +681,7 @@ function kelvinNow() {
 }
 
 /** The group the square works for: the picked lights' group, else the picked group (undefined with All). */
-const stripGroup = () => groupById(lightsMode() ? faders.group : who);
+const stripGroup = () => groupById(lightsMode() ? groupOfFixture(firstPicked())?.id : who);
 /** A white-only group (or lights of one) is picked: the square is a warm-to-cool strip. */
 const whiteMode = () => (lightsMode() || who !== 'all') && !!stripGroup()?.whiteOnly;
 /** Who a tap on the square colours, in words: "P1, P2", or the pads' "all lights" / group. */
@@ -645,16 +691,19 @@ function squareWho() {
   // "B6 SonicPulse LED Bar 10" is "B6" here, when the first words tell the lights apart.
   const short = names.map((n) => n.split(' ')[0]);
   const shown = new Set(short).size === short.length ? short : names;
-  return shown.length > 3 ? `${shown.length} lights` : shown.join(', ');
+  if (segs.picked.size) shown.push(`${(fixtureById(segs.fixture)?.name ?? segs.fixture).split(' ')[0]} · ${plural(segs.picked.size, 'part')}`);
+  return shown.length > 3 ? plural(pickCount(), 'light') : shown.join(', ');
 }
 /** The colour a picked single light shows now: its hold, else its group's plain colour; or null. */
 function pickedColour() {
-  const first = [...picked][0];
-  const h = first ? heldOf(first) : null;
+  const first = firstPicked();
+  const seg = picked.size ? null : [...segs.picked][0];
+  const h = first ? (state?.held ?? []).find((x) => x.fixture === first && x.segment === (seg ?? null)) : null;
   if (h) return h.colour;
-  const st = shown()?.groups?.[faders.group];
+  const g = first ? groupOfFixture(first)?.id : null;
+  const st = g ? shown()?.groups?.[g] : null;
   if (!st || st.effect) return null;
-  return st.live?.colour ?? presetOf(faders.group, st.preset)?.colour ?? null;
+  return st.live?.colour ?? presetOf(g, st.preset)?.colour ?? null;
 }
 /** The groups a square tap colours: white-only groups are left out (they have their own strip). */
 const colourTargets = () => (whiteMode() ? [who] : targets().filter((g) => !groupById(g)?.whiteOnly));
@@ -903,7 +952,7 @@ $('square').addEventListener('click', (ev) => {
 /** Sends a colour from the square, the strip or the exact value: to the picked single lights (held, live), else to the picked groups. */
 function sendColour(colour) {
   if (lightsMode()) {
-    send({ type: 'manual', targets: [...picked].map((fixture) => ({ fixture })), colour });
+    send({ type: 'manual', targets: pickTargets(), colour });
     return;
   }
   for (const g of colourTargets()) sendStage({ type: 'groupColour', group: g, colour, ...lastsNow() });
@@ -1200,14 +1249,30 @@ const faders = { open: false, group: null };
 const dragging = new Map();
 
 /**
- * Single lights picked in a group's faders, for the colour square: while some are picked (live only), the square, the
- * warm-to-cool strip and the exact value colour just those lights, held until let go.
+ * Single lights picked on the stage picture (or by name in a group's faders). While some are picked (live only, and
+ * only when Settings lets operators hold single lights) the colour square, the warm-to-cool strip, the exact value and
+ * the pads' colours work on just them, held until let go. `segs`: single segments of one bar (a picked bar tapped
+ * again), else none.
  */
 const picked = new Set();
-const lightsMode = () => faders.open && !!faders.group && picked.size > 0 && !prep.on;
+const segs = { fixture: null, picked: new Set() };
+const pickCount = () => picked.size + segs.picked.size;
+const lightsMode = () => pickCount() > 0 && !prep.on && singleLightsOk();
+/** The picked lights and segments as manual targets. */
+const pickTargets = () => [
+  ...[...picked].map((fixture) => ({ fixture })),
+  ...[...segs.picked].map((segment) => ({ fixture: segs.fixture, segment })),
+];
+function clearPicks() {
+  picked.clear();
+  segs.fixture = null;
+  segs.picked.clear();
+}
+/** The light group a fixture belongs to (the first that has it). */
+const groupOfFixture = (id) => lightGroups().find((g) => (layout.members?.[g.id] ?? []).includes(id));
+const firstPicked = () => [...picked][0] ?? segs.fixture;
 
 function openFaders(open, group = null) {
-  if (!open || group !== faders.group) picked.clear();
   if (open && lk.open) openLookSheet(false);
   faders.open = open;
   faders.group = open ? group : null;
@@ -1266,8 +1331,8 @@ function renderFaders() {
   $('fRelease').textContent = `Let go of all · ${heldHere.length}`;
   $('fSub').textContent = g
     ? (prep.on ? 'Single lights work live only'
-      : picked.size ? `${picked.size} picked · tap a colour; it stays until you let go`
-      : 'Tap a name to pick a light for the colour square')
+      : pickCount() ? `${plural(pickCount(), 'light')} picked · a colour or level stays until you let go`
+      : 'Tap a name (or a light on the stage) to pick it')
     : prep.on ? 'Groups change the draft; Master is live' : '';
   // While a finger is on a fader only its fill and number move, so the element under the finger stays.
   if (dragging.size) {
@@ -1304,11 +1369,7 @@ $('faderRow').addEventListener('click', (ev) => {
   if (b && !b.disabled) openFaders(true, b.dataset.open);
   const p = ev.target.closest('button[data-pick]');
   if (p && !prep.on) {
-    if (picked.has(p.dataset.pick)) picked.delete(p.dataset.pick);
-    else picked.add(p.dataset.pick);
-    puck = null;
-    renderFaders();
-    renderSquare();
+    togglePick(p.dataset.pick);
   }
 });
 $('fRelease').addEventListener('click', () => {
@@ -2540,7 +2601,82 @@ function drawStage() {
   ctx.textBaseline = 'bottom';
   ctx.fillText(prep.on ? 'DRAFT · NOT ON STAGE' : off ? 'OFF' : 'LIVE', w - 10, h - 8);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  if (!prep.on) drawPicks(w, h);
 }
+
+/** Each light's place in the picture (w by h): its body, grown to at least 44 px each way for a finger. */
+function lightSpots(w, h) {
+  return (layout?.fixtures ?? []).filter((f) => groupOfFixture(f.id)).map((f) => {
+    const p = frontPlacement(f, hangsOf(f), w, h);
+    const cx = p.left + p.width / 2, cy = p.top + p.height / 2;
+    const hw = Math.max(22, p.width / 2 + 4), hh = Math.max(22, p.height / 2 + 4);
+    return { f, p, cx, cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+  });
+}
+
+/** Outlines round the picked lights (and dots on picked segments), an amber dot on every held light. */
+function drawPicks(w, h) {
+  const held = new Set((state?.held ?? []).map((x) => x.fixture));
+  if (!pickCount() && !held.size) return;
+  for (const { f, p } of lightSpots(w, h)) {
+    const box = { x: p.left - 4, y: p.top - 4, w: p.width + 8, h: p.height + 8 };
+    if (picked.has(f.id) || segs.fixture === f.id) {
+      ctx.strokeStyle = 'rgba(236, 238, 243, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(box.x, box.y, box.w, box.h, 5);
+      ctx.stroke();
+    }
+    if (segs.fixture === f.id) {
+      for (const s of p.segments) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = segs.picked.has(s.segment) ? 'rgba(236, 238, 243, 0.95)' : 'rgba(0, 0, 0, 0.55)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(236, 238, 243, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    if (held.has(f.id)) {
+      ctx.beginPath();
+      ctx.arc(box.x + box.w, box.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#e8b04a';
+      ctx.fill();
+    }
+  }
+}
+
+// A tap on a light picks it (again: unpicks it; a picked bar tapped again picks the segment under the finger instead).
+canvas.addEventListener('click', (ev) => {
+  if (!layout || !state) return;
+  const r = canvas.getBoundingClientRect();
+  const x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const hits = lightSpots(r.width, r.height).filter((s) => x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1);
+  if (!hits.length) return;
+  if (!singleLightsOk()) return toast('Single lights are switched off in Settings.');
+  if (prep.on) return toast('Single lights work on the live stage only.');
+  hits.sort((m, n) => Math.hypot(m.cx - x, m.cy - y) - Math.hypot(n.cx - x, n.cy - y));
+  const { f, p } = hits[0];
+  const nearestSeg = () => p.segments.reduce((best, s) => (Math.hypot(s.x - x, s.y - y) < Math.hypot(best.x - x, best.y - y) ? s : best)).segment;
+  if (segs.fixture === f.id) {
+    const k = nearestSeg();
+    if (segs.picked.has(k)) segs.picked.delete(k);
+    else segs.picked.add(k);
+    if (!segs.picked.size) segs.fixture = null;
+  } else if (picked.has(f.id) && p.segments.length > 1) {
+    picked.delete(f.id);
+    segs.fixture = f.id;
+    segs.picked = new Set([nearestSeg()]);
+    toast(`${f.name}: tap its parts to pick them one by one.`);
+  } else {
+    togglePick(f.id);
+    return;
+  }
+  puck = null;
+  render();
+  drawStage();
+});
 new ResizeObserver(() => drawStage()).observe(canvas);
 
 connect();
