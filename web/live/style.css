@@ -189,6 +189,9 @@ button { font: inherit; color: inherit; }
 .pad.hold.down { background: var(--st-tile-hi); box-shadow: 0 0 0 2px rgba(236, 238, 243, 0.45); }
 .pad.more { background: none; border: 1px dashed var(--st-edge-hi); box-shadow: none; color: var(--st-muted); }
 .pad:disabled { cursor: default; }
+/* The picked lights' level: a sideways fader across the pads' top row. */
+.pad.level-strip { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; cursor: ew-resize; }
+.pad.level-strip .l-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--st-tile-hi); box-shadow: inset -2px 0 0 rgba(236, 238, 243, 0.45); pointer-events: none; }
 
 /* Right column: the colour square */
 .colour-panel { height: 236px; flex: none; padding: 12px; display: flex; flex-direction: column; gap: 8px; }

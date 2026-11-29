@@ -493,11 +493,26 @@ function renderPads() {
   pads.push(`<button type="button" class="pad hold${down ? ' down' : ''}" data-flash="1"><span class="fill" style="background:#ffffff"></span><i>Hold · live</i><b>Flash</b></button>`);
   setHtml($('pads'), pads.join(''));
 }
-/** The pads while single lights are picked: their groups' colours (a tap holds them at it), Off and Let go. */
+/** The level the picked lights are at now: the first one's hold, else its group's level. */
+function pickedLevel() {
+  const t = pickTargets()[0];
+  if (!t) return 0;
+  const h = (state?.held ?? []).find((x) => x.fixture === t.fixture && x.segment === (t.segment ?? null))
+    ?? (state?.held ?? []).find((x) => x.fixture === t.fixture && x.segment === null);
+  if (h) return h.level;
+  const g = groupOfFixture(t.fixture);
+  return g ? shown().groups?.[g.id]?.level ?? 0 : 0;
+}
+/** The level being dragged on the picked lights' level strip, or null. */
+let lightLevelDrag = null;
+
+/** The pads while single lights are picked: a level strip, their groups' colours (a tap holds them at it), Full, Off and Let go. */
 function renderLightPads() {
   const groups = [...new Set([...picked, segs.fixture].filter(Boolean).map((id) => groupOfFixture(id)?.id).filter(Boolean))];
   const seen = new Set();
-  const pads = [];
+  const level = lightLevelDrag ?? pickedLevel();
+  const pads = [`<div class="pad level-strip" data-llevel="1" role="slider" aria-label="Level of the picked lights" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(level * 100)}">` +
+    `<span class="l-fill" style="width:${(level * 100).toFixed(1)}%"></span><i>Level · drag sideways</i><b>${pct(level)}</b></div>`];
   for (const gid of groups) {
     for (const p of groupById(gid)?.presets ?? []) {
       if (p.effect || !p.colour || seen.has(p.colour)) continue;
@@ -505,6 +520,7 @@ function renderLightPads() {
       pads.push(`<button type="button" class="pad" data-lcolour="${esc(p.colour)}"><span class="fill" style="background:${esc(p.swatch ?? p.colour)}"></span><i>Colour</i><b>${esc(p.name)}</b></button>`);
     }
   }
+  pads.push('<button type="button" class="pad more" data-lfull="1"><i>Level</i><b>Full</b></button>');
   pads.push('<button type="button" class="pad more" data-loff="1"><i>Level</i><b>Off</b></button>');
   const heldPicked = pickTargets().some((t) => (state?.held ?? []).some((h) => h.fixture === t.fixture && (t.segment === undefined || h.segment === t.segment)));
   pads.push(`<button type="button" class="pad more" data-lgo="1"${heldPicked ? '' : ' disabled style="opacity:.35"'}><i>Back to the group</i><b>Let go</b></button>`);
@@ -517,6 +533,7 @@ $('pads').addEventListener('click', (ev) => {
   if (!b || b.disabled) return;
   if (b.dataset.lcolour) return send({ type: 'manual', targets: pickTargets(), colour: b.dataset.lcolour });
   if (b.dataset.loff) return send({ type: 'manual', targets: pickTargets(), intensity: 0 });
+  if (b.dataset.lfull) return send({ type: 'manual', targets: pickTargets(), intensity: 1 });
   if (b.dataset.lgo) return send({ type: 'release', targets: pickTargets(), releaseSegments: true });
   if (b.dataset.look) sendStage({ type: 'quickLook', id: b.dataset.look, ...(who === 'all' ? {} : { only: [who] }) });
   else if (b.dataset.preset) sendStage({ type: 'groupPreset', group: who, preset: b.dataset.preset, ...lastsNow() });
@@ -526,6 +543,54 @@ $('pads').addEventListener('click', (ev) => {
     padsAll = b.dataset.more === '1';
     render();
   }
+});
+
+// The picked lights' level strip: a sideways drag moves the level from where it is, so touching it never jumps the
+// lights. Listens on the window, since the strip is redrawn as the level changes.
+$('pads').addEventListener('pointerdown', (ev) => {
+  const strip = ev.target.closest('[data-llevel]');
+  if (!strip || !lightsMode()) return;
+  ev.preventDefault();
+  const targets = pickTargets();
+  const startX = ev.clientX;
+  const startV = pickedLevel();
+  const width = strip.getBoundingClientRect().width || 1;
+  let last = 0, pending = null, timer = 0;
+  lightLevelDrag = startV;
+  const flush = () => {
+    timer = 0;
+    if (pending === null) return;
+    send({ type: 'manual', targets, intensity: pending });
+    last = performance.now();
+    pending = null;
+  };
+  const move = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    const v = Math.max(0, Math.min(1, startV + (e.clientX - startX) / width));
+    lightLevelDrag = v;
+    renderPads();
+    pending = Math.round(v * 1000) / 1000;
+    // At most 20 sends a second; the engine smooths in between.
+    const wait = 50 - (performance.now() - last);
+    if (wait <= 0) flush();
+    else if (!timer) timer = setTimeout(flush, wait);
+  };
+  const up = (e) => {
+    if (e.pointerId !== ev.pointerId) return;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    clearTimeout(timer);
+    flush();
+    // Keep showing the dragged level until the state has had a moment to catch up.
+    setTimeout(() => {
+      lightLevelDrag = null;
+      if (layout && state) renderPads();
+    }, 300);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
 });
 
 // ---- Speed: one round of the running effect every 1 to 16 beats, on every picked group that runs one ----
