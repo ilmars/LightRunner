@@ -10,7 +10,7 @@ Light Runner lets volunteers run the lights for a church service from a tablet, 
 
 It was built for one church's stage and is shared under the MIT license so other churches and small venues can use it too.
 
-![The operator page on an iPad: the stage view, the running order with Song 2 on stage, quick looks, and a row per group with its colour and dimmer](docs/screenshots/operator-live.png)
+![The Live page on an iPad: the stage picture, the pads and colour square, the group row, and the songs with Song 1 on stage](docs/screenshots/live.png)
 
 ## Install
 
@@ -47,56 +47,56 @@ A fresh install starts with a demo rig that isn't connected to any lights, with 
 
 ## A short tour
 
-### Live, Prepare and Go
+**Watch:** [a two-minute video of the Live page](docs/video/live-page.mp4) (vertical, no sound): starting, changing colours, effects and dimming.
 
-The operator page is made for an iPad held sideways. On the left are a small picture of the stage, drawn from what the lights are really doing, and the **running order**: Basic lights first (the safe look), then the songs. Tap a song and the stage fades to it; **Next ▸** in the bottom bar starts the one after it. On the right are **quick looks**, which change only some groups (say, the back wall to turquoise) and leave the rest alone, and **Groups**, with a colour button and a dimmer for each group of lights.
+### The Live page
 
-The bottom bar is always there: Master, Flash (while held), Undo, **Safe · Basic lights**, Next and Blackout (hold for a second). Fade sets how long changes take (each song's own, or Instant up to 10 s), and Tempo and Tap set the speed of effects.
+Volunteers use the Live page (`/live/`), made for an iPad held sideways. The big picture on the left is the stage, drawn from what the lights are really doing. Along the bottom are the service's steps: **Basic lights** first (the safe, warm look), then the songs. Tap a step and the stage fades to it. **Next ▸** starts the one after it and says what will change before you tap it. The song name at the bottom left opens the whole list, with each song's parts to jump to, **Edit list** and **Load service**. **Blackout** works when held for a second.
 
-**Prepare** gets the next moment ready without touching the lights. The top bar turns violet, and everything you change goes into a draft: pick a song, change colours, effects and levels, and watch the draft in the stage view. **Go ▸** sends the whole draft to the lights in one smooth change. Holding **Save to Sermon** (the button names the song) keeps the draft in that song for next time, still without touching the lights.
+On the right are the **pads** and the **colour square**. A look pad changes the groups it sets. To change only one group, tap it first in the row under the stage (Front, Key, Background…); **All** picks everything. The square fades the picked group to any colour between the show's own colours at its corners. **Your changes** lists what differs from the saved song, each with a × to take it back; **Back to saved** puts the song back as it was, and **Save to …** (hold) keeps the changes in the song.
 
 <p align="center">
-  <img src="docs/screenshots/operator-prepare.png" width="720" alt="Prepare: the violet top bar says the lights don't change, the Sermon is being prepared while Song 2 stays on stage, and Go sends it">
+  <img src="docs/screenshots/live.png" width="720" alt="The Live page on an iPad: the stage picture, Your changes with Background in its own colour, the group row, the pads, the colour square, and the songs with Song 1 on stage and Next saying Background goes to Violets">
   <br>
-  <em>Prepare: the Sermon is ready in the draft while Song 2 stays on stage. Go ▸ sends it.</em>
+  <em>Song 1 on stage, with the Background changed from the colour square.</em>
 </p>
 
-### Colours and effects
+### Effects, faders and the song list
 
-Tap a group's colour to open the **colour picker**. Tap a colour to fade the group to it, or drag along **Any colour** to try one live, paler or stronger with **Saturation**. Groups that have White, Amber or UV get a slider for each. **Hold** a colour (half a second) to edit it without changing the stage: rename it, change its colour, brightness and fade, and choose whether the change is for this group only or every group with that colour. **Exact values** takes a hex code or R, G and B.
-
-The **Effects** tab has moving looks for any line of lights: colour fade, wave, chase, sparkle, breathe, meteor, fill and yo-yo. Hold one, or tap **All settings ›** on the running one, to open the effect editor: its colours and the order they play in, a base colour under it, speed in beats, direction and size. The strip at the top shows the effect moving on that group's lights; the stage doesn't change until Save.
+With a group picked, **More…** on the pads shows every effect: colour fade, wave, chase, sparkle, breathe, meteor, fill and yo-yo. **Speed** is one round every 1 to 16 beats, and **Tap** in the top bar sets the tempo from the band. A running effect has **Pin**, **Freeze** and **Stop**. **Master** (or the faders button by the groups) opens a fader for Master and for each group, with each group's single lights. Single lights can also be picked on the stage picture and coloured from the square.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/colour-picker.png" alt="The colour picker for Key lights: Latvian colour names from the show, Any colour with Saturation at 70 %, and White, Amber and UV"></td>
-    <td width="50%"><img src="docs/screenshots/colour-editor.png" alt="The colour editor for Zils on Key lights, with Exact values open: hex #0000FF and R, G, B"></td>
+    <td width="33%"><img src="docs/screenshots/live-effects.png" alt="More… open on the pads: every effect for the Background, Colour fade running at 16 beats with Pin, Freeze and Stop"></td>
+    <td width="33%"><img src="docs/screenshots/live-faders.png" alt="The faders over the stage: Master and one fader per group, each with Lights for its single lights"></td>
+    <td width="33%"><img src="docs/screenshots/live-songs.png" alt="The song list: the running order with Song 1 on stage and Song 2 next, and Song 3 picked with Start Song 3"></td>
   </tr>
   <tr>
-    <td>The colour picker: tap to fade to a colour, hold to edit it.</td>
-    <td>The colour editor, with Exact values open.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/effect-editor.png" alt="The effect editor for Three waves on the background bars, with the effect moving in the strip at the top"></td>
-    <td><img src="docs/screenshots/individual-lights.png" alt="Individual lights: a plan of the stage with a button per light, two key lights held in pink, and the segments of one bar"></td>
-  </tr>
-  <tr>
-    <td>The effect editor, with the effect moving in the strip.</td>
-    <td>Individual lights: set one light, or one segment of a bar.</td>
+    <td>Effects for the picked group.</td>
+    <td>Master and the group faders.</td>
+    <td>The song list.</td>
   </tr>
 </table>
 
-### Individual lights
+### Prepare and Go
 
-When Settings lets operators use manual control, **Individual lights** in the Groups panel opens a plan of the stage with a button for every light. Pick lights (or a whole group), give them a colour or a level, and they leave their group until you release them; they then fade back. With one bar picked you can colour its segments one by one. Basic lights, Blackout and Back to saved release them all.
+**Prepare** gets the next moment ready without touching the lights. A short hold peeks; hold about a second and it stays on, with a violet frame. Everything you change then goes into a draft, shown on the stage picture: pick a song, change colours, effects and levels. **Go ▸** says what it will change and sends the whole draft to the lights in one smooth change; **Back to live** throws the draft away. Holding **Save to …** keeps the draft in the song for next time, still without touching the lights.
 
-### The phone remote
+<p align="center">
+  <img src="docs/screenshots/live-prepare.png" width="720" alt="Prepare: the violet frame says the lights don't change, Song 2 is being prepared while Song 1 stays on stage, and Go sends it">
+  <br>
+  <em>Prepare: Song 2 is ready in the draft while Song 1 stays on stage. Go ▸ sends it.</em>
+</p>
 
-<img src="docs/screenshots/phone-remote.png" width="220" align="right" alt="The phone remote: Order, Groups and Looks tabs, each group's colour and level, and Master, Undo, Basic lights, Next and Blackout at the bottom">
+### Arranging, the iPad upright and the phone
 
-On a phone, the same page becomes a remote: the running order, each group's colour and level, quick looks, Master, Undo, Basic lights, Next and Blackout. It is for running the service from the floor; saving, editing and Prepare stay on the iPad.
+<img src="docs/screenshots/live-phone.png" width="220" align="right" alt="The Live page on a phone: Master and Live / Prepare at the top, the groups, the pads, the colour square, and Next, Blackout and the songs at the bottom">
+
+**Arrange** moves, resizes and hides the panels on one device, with a **Simple** and a **Full** layout. Held upright, and on a phone, the same page stacks its panels: the groups, the pads, the colour square, then Next, Blackout and the songs.
 
 Every page shows the same live state, so a change on the phone shows up on the iPad at once, and the other way round.
+
+The old operator page stays at `/operator/index.html` until the Live page has Undo, Auto-follow and controller keys. It also has the full colour editor, the effect editor and Individual lights.
 
 <br clear="right">
 
@@ -120,7 +120,7 @@ Settings (`/settings/`) is for whoever sets the system up. It has:
 
 Patch (`/patch/`) is where the rig is set up, much like in Lightkey. The **DMX map** shows each universe's channels: drag a fixture to re-address it, drag a fixture type from the library onto free channels, and overlaps show at once in red. There is also a fixture table, groups, and Identify to flash a fixture so you can find it. Fixture types come from the [Open Fixture Library](https://open-fixture-library.org) (about 650 fixtures; download it once to use it without internet), from a Lightkey project, or you make your own: see a type's channels, compare two types side by side, and copy one and change it (a light whose real colour-temperature range differs from its substitute's, say).
 
-The **stage plan** says where each light hangs, and the operator page draws the stage from it. Each light gets a shape: a dot, a beam (a cone you aim), a bar (any length, thickness and angle), an outline (a strip round something) or a smoke cloud. Select several to align them or space them evenly. Each light also says what it **hangs on** (truss, back-wall floor, riser, stand or side), and a fixture type can say how many LEDs the light really has. The stage view then draws the stage two ways, **from above** and **from the audience**, with a small switch that each tablet remembers.
+The **stage plan** says where each light hangs, and the Live page draws the stage from it. Each light gets a shape: a dot, a beam (a cone you aim), a bar (any length, thickness and angle), an outline (a strip round something) or a smoke cloud. Select several to align them or space them evenly. Each light also says what it **hangs on** (truss, back-wall floor, riser, stand or side), and a fixture type can say how many LEDs the light really has. The stage picture can then be drawn two ways, **from above** and **from the audience**, with a small switch that each tablet remembers.
 
 <table>
   <tr>
@@ -131,7 +131,7 @@ The **stage plan** says where each light hangs, and the operator page draws the 
 
 ### Timeline
 
-The Timeline page (`/timeline/`) lays the lights out along a recording, for a piece such as a spoken Christmas intro. Add a recording (mp3, m4a, aac or wav), then add blocks on a **Whole stage** layer and on a layer for each light group: a colour, a level, an effect, a look, Dark or Everything full, each with a rise of at least 1.5 seconds. A **Follow the voice** block makes a group's brightness ride the loudness of the recording, so some lights breathe with the speaker. **◆ Mark here** drops notes while you listen. Try it in **Prepare** (the stage view and the sound only), then run it **Live**: **▶ Start** plays the recording on the computer where it is pressed (for example the one plugged into the mixer) and the lights follow it. The operator page shows a running timeline in its top bar, with a quiet **Stop**; a volunteer's Blackout, Basic lights or song takes the lights, but the recording plays on. Recordings are kept on the computer running Light Runner, not in the exported show file. [docs/setting-up-a-show.md](docs/setting-up-a-show.md) (step 10) has the steps, and [docs/running-a-service.md](docs/running-a-service.md) has running one at a service.
+The Timeline page (`/timeline/`) lays the lights out along a recording, for a piece such as a spoken Christmas intro. Add a recording (mp3, m4a, aac or wav), then add blocks on a **Whole stage** layer and on a layer for each light group: a colour, a level, an effect, a look, Dark or Everything full, each with a rise of at least 1.5 seconds. A **Follow the voice** block makes a group's brightness ride the loudness of the recording, so some lights breathe with the speaker. **◆ Mark here** drops notes while you listen. Try it in **Prepare** (the stage view and the sound only), then run it **Live**: **▶ Start** plays the recording on the computer where it is pressed (for example the one plugged into the mixer) and the lights follow it. The Live page shows a running timeline in its top bar, with a quiet **Stop**; a volunteer's Blackout, Basic lights or song takes the lights, but the recording plays on. Recordings are kept on the computer running Light Runner, not in the exported show file. [docs/setting-up-a-show.md](docs/setting-up-a-show.md) (step 10) has the steps, and [docs/running-a-service.md](docs/running-a-service.md) has running one at a service.
 
 ## Remote control
 
@@ -217,7 +217,7 @@ TypeScript runs directly in Node (no build step); the pages are plain HTML and J
 | `packages/shared` | Show format, commands and live state, fixture types, Open Fixture Library converter, show compare and merge |
 | `packages/engine` | The lighting engine: fades, groups, effects, manual, undo, channel mapping. No timers or I/O, so tests and tools run it directly |
 | `server` | Web server and API, WebSocket, DMX worker thread and outputs, controllers, saving, fixture database |
-| `web` | Operator, Patch and Settings pages, and the shared look in `web/shared` |
+| `web` | The Live, Patch, Settings and Timeline pages (and the old operator page), and the shared look in `web/shared` |
 | `tools` | Lightkey importer, show installer, jump check, timing probe |
 | `shows` | Show files |
 
