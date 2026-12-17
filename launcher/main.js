@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import QRCode from 'qrcode';
 import { loadConfig, saveConfig } from './src/config.js';
 import { processAlive, readMarker } from './src/marker.js';
-import { lanAddresses, pickAddress } from './src/net.js';
+import { addressChoices, cleanName, lanAddresses, pickAddress, urlFor } from './src/net.js';
 import { categoryOf, readProfiles } from './src/netprofile.js';
 import { ServerProcess } from './src/server-process.js';
 import { fetchLatestTag, latestTag, newerVersion } from './src/version.js';
@@ -125,6 +125,8 @@ let problemWords = (/** @type {any} */ _state) => /** @type {{ long: string, tit
 let newer = null;
 /** @type {{ url: string, svg: string } | null} */
 let qr = null;
+/** Whether the name typed in Options reached this Light Runner when last tried. @type {{ name: string, ok: boolean } | null} */
+let nameReach = null;
 /** One change at a time (Start, Stop, a new port …). */
 let queue = Promise.resolve();
 
@@ -255,6 +257,9 @@ async function main() {
   setInterval(() => void readNetworkProfiles(), 30_000);
   setTimeout(checkForUpdate, 10_000);
   setInterval(checkForUpdate, 6 * 60 * 60 * 1000);
+  // The router can change (or its name for this computer): try the name now and then.
+  setTimeout(() => void checkName(), 5_000);
+  setInterval(() => void checkName(), 5 * 60 * 1000);
 }
 
 /** @param {string} file */
@@ -434,11 +439,30 @@ function shownPort() {
 }
 
 function address() {
-  const list = lanAddresses();
+  const list = addressChoices(lanAddresses(), config.name);
   const chosen = pickAddress(list, config.address);
   const port = shownPort();
-  const host = chosen?.address ?? 'localhost';
-  return { list, chosen: chosen?.address ?? null, network: chosen?.name ?? null, url: `http://${host}:${port}`, port };
+  const network = chosen && chosen.kind !== 'name' ? chosen.name : null;
+  return { list, chosen: chosen?.address ?? null, isName: chosen?.kind === 'name', network, url: urlFor(chosen, port), port };
+}
+
+/** Does the name typed in Options lead to this Light Runner? Tried from this computer, as an iPad would. */
+async function checkName() {
+  const name = config.name;
+  const running = server.status === 'running' || server.status === 'running-elsewhere';
+  if (!name || !running) return;
+  let ok = false;
+  try {
+    const res = await fetch(`http://${name}/api/state`, { signal: AbortSignal.timeout(4000) });
+    const state = res.ok ? await res.json() : null;
+    ok = res.headers.has('x-light-runner-remote-pages') && !!state && typeof state === 'object' && 'look' in state;
+  } catch {}
+  if (config.name !== name) return;
+  const next = { name, ok };
+  if (JSON.stringify(next) !== JSON.stringify(nameReach)) {
+    nameReach = next;
+    void push();
+  }
 }
 
 async function readNetworkProfiles() {
@@ -493,6 +517,9 @@ async function view() {
     addresses: a.list,
     address: a.chosen,
     url: a.url,
+    name: config.name,
+    // Said only when the name was tried and didn't lead here.
+    nameProblem: a.isName && nameReach?.name === config.name && !nameReach.ok,
     qr: await qrFor(a.url).catch(() => null),
     firewallNote: firewallNote({ platform: process.platform, publicNetwork, ipadSeen: config.ipadSeen }),
     saveError,
@@ -643,6 +670,17 @@ async function act(action, value) {
       case 'address':
         if (typeof value === 'string') save({ address: value });
         break;
+      case 'name': {
+        const name = cleanName(value);
+        if (name === null) return { error: 'That isn\'t a name Safari can open. Type it as you would on the iPad, for example dmlights.lv' };
+        if (name === (config.name ?? '')) break;
+        // A new name is the one shown; without one, the computer's own address again.
+        const address = name || (config.address === config.name ? null : config.address);
+        if (!save({ name: name || null, address })) break;
+        nameReach = null;
+        void checkName();
+        break;
+      }
       case 'open-operator':
         await open('operator');
         break;

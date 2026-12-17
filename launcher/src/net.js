@@ -2,7 +2,7 @@
 
 import { networkInterfaces } from 'node:os';
 
-/** @typedef {{ name: string, address: string }} LanAddress */
+/** @typedef {{ name: string, address: string, kind?: 'name' }} LanAddress */
 
 // Ethernet and Wi-Fi by the names Mac (en0), Windows (Ethernet, Wi-Fi, WLAN) and Linux (eth0, wlan0, enp3s0, wlp2s0, end0) give them.
 const REAL = /^(eth|en\d|enp|ens|eno|end\d|wlan|wlp|wi-?fi|wireless)/i;
@@ -45,4 +45,42 @@ export function lanAddresses(interfaces = networkInterfaces()) {
  */
 export function pickAddress(list, saved) {
   return list.find((a) => a.address === saved) ?? list[0] ?? null;
+}
+
+/**
+ * A name typed for the iPads (one the router gives this computer, such as dmlights.lv), as Safari would take it:
+ * without "http://", a path or a trailing dot, in small letters, with a port only when one is typed. '' for an empty
+ * field; null when it can't be a name.
+ * @param {unknown} text
+ * @returns {string | null}
+ */
+export function cleanName(text) {
+  if (typeof text !== 'string') return null;
+  const t = text.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/, '').replace(/\.(?=:|$)/, '').toLowerCase();
+  if (!t) return '';
+  const m = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)(?::(\d{1,5}))?$/.exec(t);
+  if (!m || m[1].length > 253) return null;
+  if (m[2] !== undefined && (Number(m[2]) < 1 || Number(m[2]) > 65535)) return null;
+  return t;
+}
+
+/**
+ * The choices for the iPads: the name typed in Options first (when there is one), then this computer's addresses.
+ * @param {LanAddress[]} lan
+ * @param {string | null | undefined} name
+ * @returns {LanAddress[]}
+ */
+export function addressChoices(lan, name) {
+  return name ? [{ name: 'Name', address: name, kind: 'name' }, ...lan.filter((a) => a.address !== name)] : lan;
+}
+
+/**
+ * The web address an iPad types: a name as it was typed (the router decides the port, so none is added unless typed),
+ * this computer's own address with Light Runner's port.
+ * @param {LanAddress | null} choice
+ * @param {number} port
+ */
+export function urlFor(choice, port) {
+  if (choice?.kind === 'name') return `http://${choice.address}`;
+  return `http://${choice?.address ?? 'localhost'}:${port}`;
 }

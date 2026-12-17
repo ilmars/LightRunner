@@ -9,6 +9,8 @@ const $ = (/** @type {string} */ id) => /** @type {any} */ (document.getElementB
 let current = null;
 /** The port typed but not yet changed: a new view doesn't overwrite it. */
 let portDirty = false;
+/** The same for the name. */
+let nameDirty = false;
 /** The action under way ('fix', 'stop'): its button waits, whatever a new view says. */
 let busy = '';
 /** The parts folded open or shut by hand. Add is open by itself only on the very first start. */
@@ -77,6 +79,8 @@ function render(v) {
     pick.replaceChildren(...v.addresses.map((/** @type {any} */ a) => new Option(`${a.name} · ${a.address}`, a.address)));
   }
   if (v.address && pick.value !== v.address) pick.value = v.address;
+  $('nameProblem').hidden = !v.nameProblem;
+  setText($('nameProblem'), v.nameProblem ? `${v.address} doesn't lead to Light Runner from this computer. Check the name in the router, or pick this computer's address.` : '');
   $('noNetwork').hidden = v.addresses.length > 0;
   $('firewall').hidden = v.firewallNote !== 'ask';
   // Said once: not here when the status line already says it.
@@ -100,6 +104,9 @@ function render(v) {
   port.disabled = !v.canChange;
   // After the port was taken, Change starts it again on the same port too.
   $('applyPort').disabled = !v.canChange || (!portDirty && v.status !== 'failed');
+  const name = $('name');
+  if (!nameDirty && document.activeElement !== name) name.value = v.name ?? '';
+  $('applyName').disabled = !nameDirty;
   const login = $('startAtLogin');
   login.checked = v.startAtLogin;
   login.disabled = !v.canSetLogin;
@@ -209,6 +216,36 @@ $('portForm').addEventListener('submit', async (/** @type {Event} */ e) => {
   portDirty = false;
   portNote('');
   $('port').blur();
+  render(await api.view());
+});
+/** @param {string} text */
+function nameNote(text) {
+  $('nameNote').hidden = !text;
+  setText($('nameNote'), text);
+}
+$('name').addEventListener('input', () => {
+  nameDirty = $('name').value.trim() !== (current?.name ?? '');
+  $('applyName').disabled = !nameDirty;
+  nameNote('');
+});
+$('name').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+  if (e.key === 'Escape') {
+    nameDirty = false;
+    $('name').value = current?.name ?? '';
+    $('applyName').disabled = true;
+    nameNote('');
+  }
+});
+$('nameForm').addEventListener('submit', async (/** @type {Event} */ e) => {
+  e.preventDefault();
+  const result = await act('name', $('name').value);
+  if (result.error) {
+    nameNote(result.error);
+    return;
+  }
+  nameDirty = false;
+  nameNote('');
+  $('name').blur();
   render(await api.view());
 });
 $('startAtLogin').addEventListener('change', (/** @type {Event} */ e) => void act('start-at-login', /** @type {HTMLInputElement} */ (e.target).checked));

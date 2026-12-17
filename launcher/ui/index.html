@@ -56,6 +56,7 @@
             <span class="ds-label">Network</span>
             <select id="pick" class="ds-field"></select>
           </label>
+          <p id="nameProblem" class="field-note" hidden></p>
           <p id="noNetwork" class="hint" hidden>This computer isn't on a network, so the iPads can't reach it yet.</p>
           <p id="firewall" class="firewall" hidden>If Windows asks about Node.js JavaScript Runtime, tick Private networks and choose Allow, so the iPads can reach Light Runner.</p>
           <div id="blocked" class="firewall blocked" hidden>
@@ -82,6 +83,13 @@
         <button id="applyPort" class="ds-btn ds-btn--quiet" type="submit">Change</button>
       </form>
       <p id="portNote" class="field-note" hidden></p>
+      <form id="nameForm" class="port-row">
+        <label for="name">Name</label>
+        <input id="name" class="ds-field name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="dmlights.lv" aria-describedby="nameNote">
+        <button id="applyName" class="ds-btn ds-btn--quiet" type="submit" disabled>Save</button>
+      </form>
+      <p id="nameHint" class="hint name-hint">A name your router gives this computer. It goes first in the Network list.</p>
+      <p id="nameNote" class="field-note" hidden></p>
       <label class="ds-switch">
         <input type="checkbox" id="startAtLogin">
         <span class="ds-switch-track"></span>

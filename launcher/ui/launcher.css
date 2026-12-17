@@ -89,6 +89,8 @@ body {
 .port-row { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
 .port-row label { min-width: 48px; color: var(--ds-text); }
 .port-row input { width: 96px; font-variant-numeric: tabular-nums; user-select: text; }
+.port-row input.name { width: 200px; font-variant-numeric: normal; }
+.name-hint { margin: 0 0 8px; font-size: 13px; }
 .field-note { margin: 0 0 6px; font-size: 13px; color: var(--ds-warn-text); }
 .field-note.bad { color: var(--ds-danger-text); }
 .ds-switch { font-size: 15px; }

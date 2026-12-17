@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lanAddresses, pickAddress } from '../src/net.js';
+import { addressChoices, cleanName, lanAddresses, pickAddress, urlFor } from '../src/net.js';
 
 // Shaped like os.networkInterfaces().
 const v4 = (address, extra = {}) => ({ address, family: 'IPv4', internal: false, netmask: '255.255.255.0', mac: '00:00:00:00:00:00', cidr: `${address}/24`, ...extra });
@@ -79,4 +79,26 @@ test('the saved address is used while it is still there, otherwise the first one
   assert.deepEqual(pickAddress(list, null), { name: 'Ethernet', address: '192.168.0.40' });
   assert.equal(pickAddress([], '192.168.1.23'), null);
   assert.equal(pickAddress([], null), null);
+});
+
+test('a name is kept as Safari takes it', () => {
+  assert.equal(cleanName('dmlights.lv'), 'dmlights.lv');
+  assert.equal(cleanName('  HTTP://DMLights.lv/live/  '), 'dmlights.lv');
+  assert.equal(cleanName('lights.local:8080'), 'lights.local:8080');
+  assert.equal(cleanName('dmlights.lv.'), 'dmlights.lv');
+  assert.equal(cleanName(''), '');
+  assert.equal(cleanName('   '), '');
+  for (const bad of ['dm lights.lv', 'dmlights..lv', '-dm.lv', 'dmlights.lv:99999', 'dmlights.lv:0', 'ā.lv', 12, null]) assert.equal(cleanName(bad), null, String(bad));
+});
+
+test('a name goes first in the choices and is shown without the port', () => {
+  const lan = [{ name: 'en0', address: '192.168.0.10' }, { name: 'en1', address: '192.168.0.196' }];
+  assert.deepEqual(addressChoices(lan, null), lan);
+  const list = addressChoices(lan, 'dmlights.lv');
+  assert.deepEqual(list[0], { name: 'Name', address: 'dmlights.lv', kind: 'name' });
+  assert.equal(list.length, 3);
+  assert.equal(urlFor(pickAddress(list, 'dmlights.lv'), 8080), 'http://dmlights.lv');
+  assert.equal(urlFor(pickAddress(list, '192.168.0.10'), 8080), 'http://192.168.0.10:8080');
+  assert.equal(urlFor(addressChoices(lan, 'lights.local:8080')[0], 8080), 'http://lights.local:8080');
+  assert.equal(urlFor(null, 8080), 'http://localhost:8080');
 });
