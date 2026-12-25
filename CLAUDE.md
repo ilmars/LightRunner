@@ -27,6 +27,7 @@ Pages: `/live/` (volunteers, no login; `/` and `/operator/` go there, the old pa
 | `packages/engine/src` | The engine. Pure: takes `now` in seconds, returns DMX buffers; no timers or I/O. `fade.ts` (Crossfade, Ramp, ease), `light.ts` (colour + intensity mixing), `layers.ts`, `output.ts` (channel mapping, gamma, CCT), `engine.ts` |
 | `server/src` | `app.ts` (HTTP API, WebSocket, command bus, programmer routes), `worker.ts` (frame clock + engine + DMX output on a worker thread), `output/` (Art-Net, sACN, ENTTEC), `store.ts` (atomic saves, 20 backups), `nodewatch.ts`, `discovery.ts`, `ofl.ts` + `ofldb.ts` (fixture database), `auth.ts`, `planning/` (the planning service: `client.ts`, `firestore.ts`, `index.ts`, and `fake.ts` for tests) |
 | `web/` | Plain HTML + JS pages, no framework or build: `operator/`, `patch/`, `settings/`, `timeline/` |
+| `mcp/server.ts` | Claude's tools for running the lights (MCP over stdio): it only talks to the running server, as the pages do. Tests: `server/test/mcp.test.ts` |
 | `tools/` | `import-lightkey.py` (Lightkey project → show), `import-stage-l1.sh`, `install-show.ts`, `jump-check.ts`, `timing-probe.ts`, `planning-service.ts` (log in, list or read a planned service) |
 
 ## Conventions
