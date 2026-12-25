@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["packages/*/src", "packages/*/test", "server/src", "server/test", "tools"]
+  "include": ["packages/*/src", "packages/*/test", "server/src", "server/test", "mcp", "tools"]
 }
