@@ -453,3 +453,22 @@ select.ds-field option { background: var(--ds-surface); color: var(--ds-text); }
   --st-font: 'Inter Tight', Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: dark;
 }
+
+/* How to put the page on an iPad's home screen (homescreen.js). */
+.ds-homescreen {
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--ds-line, #272a33);
+  border-radius: 14px;
+  background: var(--ds-panel-fill);
+  color: var(--ds-text);
+  font: inherit;
+  line-height: 1.45;
+}
+.ds-homescreen::backdrop { background: rgba(0, 0, 0, .6); }
+.ds-homescreen h2 { margin: 0 0 8px; }
+.ds-homescreen p { margin: 0 0 10px; }
+.ds-homescreen ol { margin: 0 0 12px; padding-left: 22px; display: grid; gap: 8px; }
+.ds-homescreen .hint { font-size: .85em; opacity: .7; }
+.ds-homescreen form { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+#homeBtn + #fsBtn { display: none; }
