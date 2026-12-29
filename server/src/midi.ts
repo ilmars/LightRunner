@@ -77,7 +77,8 @@ function names(port: MidiInput | MidiOutput): string[] {
 
 function realPorts(mod: MidiModule, lister: MidiInput, log: (msg: string) => void): MidiPorts {
   return {
-    list: () => names(lister),
+    // Linux also lists the outputs this and other programs have open ("RtMidi Output Client:…"): not controllers.
+    list: () => names(lister).filter((n) => !/^RtMidi (?:In|Out)put Client:/.test(n)),
     open(name, opts = {}) {
       // The native port objects made here are destroyed again when opening fails and when the port closes.
       const input = new mod.Input();

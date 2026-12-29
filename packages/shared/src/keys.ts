@@ -33,11 +33,13 @@ export function isApcMini(name: string): boolean {
 
 /**
  * The name a device is known by, from its MIDI port's name, so it is the same after a re-plug: without
- * the number Windows puts in front of a second one ("2- nanoKONTROL2") or the client and port numbers
- * Linux puts after it ("… 20:0").
+ * the number Windows puts in front of a second one ("2- nanoKONTROL2"), or what Linux puts around it: the
+ * client's name in front and the client and port numbers after ("APC mini mk2:APC mini mk2 Control 20:0" is
+ * "APC mini mk2 Control", as on a Mac, so a show's keys work on both).
  */
 export function deviceName(port: string): string {
-  return port.trim().replace(/^\d+-\s*/, '').replace(/\s+\d+:\d+$/, '').replace(/\s+/g, ' ').trim() || port;
+  const linux = /^(?:[^:]+:)?(.*\S)\s+\d+:\d+$/.exec(port.trim());
+  return (linux?.[1] ?? port).trim().replace(/^\d+-\s*/, '').replace(/\s+/g, ' ').trim() || port;
 }
 
 /** Faders and knobs only: these follow a position, not a press. */

@@ -359,14 +359,14 @@ test('without the MIDI add-on: one plain line in the log, and no ports', async (
 
 // ---- The real ports' bookkeeping, with a stand-in for the add-on ----
 
-function fakeAddon(opts: { failOutput?: boolean } = {}) {
+function fakeAddon(opts: { failOutput?: boolean; names?: string[] } = {}) {
   const made: { kind: string; open: boolean; destroyed: boolean }[] = [];
   const port = (kind: string) => {
     const state = { kind, open: false, destroyed: false };
     made.push(state);
     return {
-      getPortCount: () => 1,
-      getPortName: () => 'APC mini',
+      getPortCount: () => opts.names?.length ?? 1,
+      getPortName: (k: number) => opts.names?.[k] ?? 'APC mini',
       openPort() {
         if (kind === 'out' && opts.failOutput) throw new Error('in use');
         state.open = true;
@@ -401,6 +401,12 @@ test('the add-on port objects are destroyed when opening fails and when the port
   port.close();
   port.close();
   assert.ok(mine.every((p) => !p.open && p.destroyed), JSON.stringify(mine));
+});
+
+test("on Linux, programs' own MIDI outputs are not listed as controllers", async () => {
+  const addon = fakeAddon({ names: ['APC mini mk2:APC mini mk2 Control 20:0', 'RtMidi Output Client:RtMidi Output 136:0'] });
+  const ports = (await loadMidi(() => {}, async () => addon.mod))!;
+  assert.deepEqual(ports.list(), ['APC mini mk2:APC mini mk2 Control 20:0']);
 });
 
 // ---- Through the app, with a simulated APC ----

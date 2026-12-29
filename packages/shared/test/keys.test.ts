@@ -125,6 +125,9 @@ test('a device is known again after a re-plug, whatever number the computer give
   assert.equal(deviceName('APC mini mk2'), 'APC mini mk2');
   assert.equal(deviceName('2- nanoKONTROL2'), 'nanoKONTROL2');
   assert.equal(deviceName('nanoKONTROL2:nanoKONTROL2 MIDI 1 20:0'), deviceName('nanoKONTROL2:nanoKONTROL2 MIDI 1 24:0'));
+  // Linux puts the client's name in front too: the same device must have the name it has on a Mac.
+  assert.equal(deviceName('APC mini mk2:APC mini mk2 Control 20:0'), 'APC mini mk2 Control');
+  assert.equal(deviceName('APC mini mk2 Control'), 'APC mini mk2 Control');
   assert.equal(deviceName('  Launch Control XL  '), 'Launch Control XL');
   assert.ok(isApcMini('APC MINI'));
   assert.ok(isApcMini('APC mini mk2'));
